@@ -1,0 +1,6 @@
+@FazSeller_HostAddress = http://localhost:5058
+
+GET {{FazSeller_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

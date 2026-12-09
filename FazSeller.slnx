@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="FazSeller.Api/FazSeller.Api.csproj" />
+  <Project Path="FazSeller.Application/FazSeller.Application.csproj" />
+  <Project Path="FazSeller.Domain/FazSeller.Domain.csproj" />
+  <Project Path="FazSeller.Infrastructure/FazSeller.Infrastructure.csproj" />
+</Solution>
