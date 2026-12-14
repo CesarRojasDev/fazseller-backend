@@ -11,7 +11,6 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<PlatformAccount> PlatformAccounts => Set<PlatformAccount>();
         public DbSet<Product> Products => Set<Product>();
         public DbSet<ProductPlatform> ProductPlatforms => Set<ProductPlatform>();
-        public DbSet<ProductHistory> ProductHistories => Set<ProductHistory>();
         public DbSet<Execution> Executions => Set<Execution>();
         public DbSet<ExecutionDetail> ExecutionDetails => Set<ExecutionDetail>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();

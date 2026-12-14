@@ -1,42 +1,67 @@
-﻿namespace FazSeller.Application.DTOs
+﻿using FazSeller.Domain.Enums;
+namespace FazSeller.Application.DTOs
 {
     public record CreatePlanRequest(
-        string Name,
         string Code,
-        decimal Price,
-        int MaxPlatformAccounts,
-        int MaxProductsPerUpdate,
-        int MaxUsers,
+        string Name,
+        decimal MonthlyPrice,
+        decimal YearlyPrice,
         int MaxProducts,
+        int MaxProductsPerUpdate,
+        int MaxPlatformAccounts,
+        int MaxUsers,
         int MaxExecutionsPerDay,
-        bool HasAutomaticSync = false,
-        bool HasExcelImport = false
+        int MaxCatalogsPerMonth,
+        int MaxSalesPerMonth,
+        bool HasAutomaticSync,
+        bool HasBulkGeneration,
+        bool HasInvoicing,
+        bool HasPrioritySupport,
+        FeatureTier ExcelImport,
+        FeatureTier Templates,
+        FeatureTier Customization
     );
 
     public record UpdatePlanRequest(
         string Name,
-        decimal Price,
-        int MaxPlatformAccounts,
-        int MaxProductsPerUpdate,
-        int MaxUsers,
+        decimal MonthlyPrice,
+        decimal YearlyPrice,
         int MaxProducts,
+        int MaxProductsPerUpdate,
+        int MaxPlatformAccounts,
+        int MaxUsers,
         int MaxExecutionsPerDay,
+        int MaxCatalogsPerMonth,
+        int MaxSalesPerMonth,
         bool HasAutomaticSync,
-        bool HasExcelImport
+        bool HasBulkGeneration,
+        bool HasInvoicing,
+        bool HasPrioritySupport,
+        FeatureTier ExcelImport,
+        FeatureTier Templates,
+        FeatureTier Customization
     );
 
     public record PlanResponse(
         long Id,
-        string Name,
         string Code,
-        decimal Price,
-        int MaxPlatformAccounts,
-        int MaxProductsPerUpdate,
-        int MaxUsers,
+        string Name,
+        decimal MonthlyPrice,
+        decimal YearlyPrice,
         int MaxProducts,
+        int MaxProductsPerUpdate,
+        int MaxPlatformAccounts,
+        int MaxUsers,
         int MaxExecutionsPerDay,
+        int MaxCatalogsPerMonth,
+        int MaxSalesPerMonth,
         bool HasAutomaticSync,
-        bool HasExcelImport,
+        bool HasBulkGeneration,
+        bool HasInvoicing,
+        bool HasPrioritySupport,
+        FeatureTier ExcelImport,
+        FeatureTier Templates,
+        FeatureTier Customization,
         bool IsActive
     );
 }

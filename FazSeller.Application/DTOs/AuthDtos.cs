@@ -2,11 +2,11 @@
 namespace FazSeller.Application.DTOs
 {
     public record RegisterRequest(
-         long CompanyId,
-         string FirstName,
-         string LastName,
-         string Email,
-         string Password
+        string FirstName,
+        string LastName,
+        string Email,
+        string Password,
+        string? BusinessName = null   // no CompanyId, no Role
     );
     public record LoginRequest(string Email, string Password);
 

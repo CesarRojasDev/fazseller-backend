@@ -10,7 +10,7 @@ namespace FazSeller.Application.IRepository
         Task<Plan?> GetByIdAsync(long id, CancellationToken ct = default);
         Task<Plan?> GetByCodeAsync(string code, CancellationToken ct = default);
         Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default);
-
+        Task<Plan?> GetActiveByCodeAsync(string code, CancellationToken ct = default);
         void Add(Plan plan);
         void Update(Plan plan);
     }

@@ -18,16 +18,16 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<IActionResult> Register(RegisterRequest request)
+        public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken ct)
         {
-            var result = await _authUseCases.RegisterAsync(request);
+            var result = await _authUseCases.RegisterAsync(request, ct);
             return Ok(result);
         }
 
         [HttpPost("login")]
-        public async Task<IActionResult> Login(LoginRequest request)
+        public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
         {
-            var result = await _authUseCases.LoginAsync(request);
+            var result = await _authUseCases.LoginAsync(request, ct);
             return Ok(result);
         }
     }

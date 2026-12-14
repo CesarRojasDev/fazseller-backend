@@ -5,7 +5,6 @@ namespace FazSeller.Application.DTOs
 {
     public record CreateCompanyRequest(
         string Name,
-        string Ruc,
         string? Phone = null,
         string? Email = null
     );
@@ -14,7 +13,6 @@ namespace FazSeller.Application.DTOs
         string Name,
         string? Phone = null,
         string? Email = null,
-        string? LegalName = null,
         string? Address = null,
         string? City = null,
         string? Country = null,
@@ -24,10 +22,18 @@ namespace FazSeller.Application.DTOs
         Currency? Currency = null
     );
 
+    public record EnableInvoicingRequest(
+        string Ruc,
+        string LegalName,
+        string FiscalAddress,
+        string Ubigeo,
+        TaxRegime TaxRegime
+    );
+
     public record CompanyResponse(
         long Id,
         string Name,
-        string Ruc,
+        string? Ruc,
         string? LegalName,
         string? Phone,
         string? Email,
@@ -38,6 +44,11 @@ namespace FazSeller.Application.DTOs
         string? Website,
         string TimeZone,
         Currency Currency,
-        bool IsActive
+        bool IsActive,
+        string? FiscalAddress,
+        string? Ubigeo,
+        TaxRegime TaxRegime,
+        FiscalStatus FiscalStatus,
+        bool CanInvoice
     );
 }

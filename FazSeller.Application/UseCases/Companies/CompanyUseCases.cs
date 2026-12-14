@@ -26,24 +26,23 @@ public class CompanyUseCases : ICompanyUseCases
 
     public async Task<CompanyResponse> GetByIdAsync(long id, CancellationToken ct = default)
     {
-        var company = await _companyRepository.GetByIdAsync(id, ct) ?? throw new NotFoundException(
-            $"Empresa con ID {id} no fue encontrada.");
-        
+        var company = await GetCompanyOrThrowAsync(id, ct);
+        return MapToResponse(company);
+    }
+
+    public async Task<CompanyResponse> GetByRucAsync(string ruc, CancellationToken ct = default)
+    {
+        var company = await _companyRepository.GetByRucAsync(ruc, ct) ?? throw new NotFoundException(
+            $"Empresa con RUC {ruc} no fue encontrada.");
+
         return MapToResponse(company);
     }
 
     public async Task<CompanyResponse> CreateAsync(CreateCompanyRequest request, CancellationToken ct = default)
     {
-        var exists = await _companyRepository
-            .ExistsByRucAsync(request.Ruc, ct);
-
-        if (exists)
-            throw new ConflictException(
-                $"Una empresa con el RUC {request.Ruc} ya existe.");
-
+        // No RUC here: a company can exist without fiscal data.
         var company = Company.Create(
             request.Name,
-            request.Ruc,
             request.Phone,
             request.Email);
 
@@ -56,12 +55,7 @@ public class CompanyUseCases : ICompanyUseCases
 
     public async Task<CompanyResponse> UpdateAsync(long id, UpdateCompanyRequest request, CancellationToken ct = default)
     {
-        var company = await _companyRepository
-            .GetByIdAsync(id, ct);
-
-        if (company is null)
-            throw new NotFoundException(
-                $"Empresa con ID {id} no fue encontrada.");
+        var company = await GetCompanyOrThrowAsync(id, ct);
 
         company.Update(
             request.Name,
@@ -73,8 +67,58 @@ public class CompanyUseCases : ICompanyUseCases
             request.LogoUrl,
             request.Website,
             request.TimeZone,
-            request.Currency,
-            request.LegalName);
+            request.Currency);
+
+        _companyRepository.Update(company);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapToResponse(company);
+    }
+
+    public async Task<CompanyResponse> EnableInvoicingAsync(long id, EnableInvoicingRequest request, CancellationToken ct = default)
+    {
+        var company = await GetCompanyOrThrowAsync(id, ct);
+
+        // Exclude the company itself so it can re-save its own RUC
+        var exists = await _companyRepository.ExistsByRucAsync(request.Ruc, id, ct);
+
+        if (exists)
+            throw new ConflictException(
+                $"Una empresa con el RUC {request.Ruc} ya existe.");
+
+        company.EnableInvoicing(
+            request.Ruc,
+            request.LegalName,
+            request.FiscalAddress,
+            request.Ubigeo,
+            request.TaxRegime);
+
+        _companyRepository.Update(company);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapToResponse(company);
+    }
+
+    public async Task<CompanyResponse> VerifyFiscalDataAsync(long id, CancellationToken ct = default)
+    {
+        var company = await GetCompanyOrThrowAsync(id, ct);
+
+        company.VerifyFiscalData();
+
+        _companyRepository.Update(company);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapToResponse(company);
+    }
+
+    public async Task<CompanyResponse> DisableInvoicingAsync(long id, CancellationToken ct = default)
+    {
+        var company = await GetCompanyOrThrowAsync(id, ct);
+
+        company.DisableInvoicing();
 
         _companyRepository.Update(company);
 
@@ -85,12 +129,7 @@ public class CompanyUseCases : ICompanyUseCases
 
     public async Task<CompanyResponse> DeactivateAsync(long id, CancellationToken ct = default)
     {
-        var company = await _companyRepository
-            .GetByIdAsync(id, ct);
-
-        if (company is null)
-            throw new NotFoundException(
-                $"Empresa con ID {id} no fue encontrada.");
+        var company = await GetCompanyOrThrowAsync(id, ct);
 
         company.Deactivate();
 
@@ -103,12 +142,7 @@ public class CompanyUseCases : ICompanyUseCases
 
     public async Task<CompanyResponse> ActivateAsync(long id, CancellationToken ct = default)
     {
-        var company = await _companyRepository
-            .GetByIdAsync(id, ct);
-
-        if (company is null)
-            throw new NotFoundException(
-                $"Empresa con ID {id} no fue encontrada.");
+        var company = await GetCompanyOrThrowAsync(id, ct);
 
         company.Activate();
 
@@ -119,12 +153,10 @@ public class CompanyUseCases : ICompanyUseCases
         return MapToResponse(company);
     }
 
-    public async Task<CompanyResponse> GetByRucAsync(string ruc, CancellationToken ct = default)
+    private async Task<Company> GetCompanyOrThrowAsync(long id, CancellationToken ct)
     {
-        var company = await _companyRepository.GetByRucAsync(ruc, ct) ?? throw new NotFoundException(
-            $"Empresa con RUC {ruc} no fue encontrada."); 
-        
-        return MapToResponse(company);
+        return await _companyRepository.GetByIdAsync(id, ct) ?? throw new NotFoundException(
+            $"Empresa con ID {id} no fue encontrada.");
     }
 
     internal static CompanyResponse MapToResponse(Company company)
@@ -143,6 +175,11 @@ public class CompanyUseCases : ICompanyUseCases
             company.Website,
             company.TimeZone,
             company.Currency,
-            company.IsActive);
+            company.IsActive,
+            company.FiscalAddress,
+            company.Ubigeo,
+            company.TaxRegime,
+            company.FiscalStatus,
+            company.CanInvoice);
     }
 }

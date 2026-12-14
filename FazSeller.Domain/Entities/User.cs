@@ -1,5 +1,4 @@
-﻿
-using FazSeller.Domain.Common;
+﻿using FazSeller.Domain.Common;
 using FazSeller.Domain.Enums;
 
 namespace FazSeller.Domain.Entities
@@ -18,20 +17,63 @@ namespace FazSeller.Domain.Entities
 
         private User() { }
 
-        public User(long companyId, string firstName, string lastName, string email, string passwordHash, UserRole role)
+        private User(string firstName, string lastName, string email, string passwordHash, UserRole role)
         {
-            CompanyId = companyId;
             FirstName = firstName;
             LastName = lastName;
             Email = email;
             PasswordHash = passwordHash;
             Role = role;
+        }
 
-            CreatedAt = DateTime.UtcNow;
+        /// <summary>
+        /// Registration: creates the Owner together with a company that has not been saved yet.
+        /// EF fills in CompanyId on SaveChanges.
+        /// </summary>
+        public static User CreateOwner(Company company, string firstName, string lastName, string email, string passwordHash)
+        {
+            if (company is null)
+                throw new ArgumentException("La empresa es obligatoria.");
+
+            var user = Build(firstName, lastName, email, passwordHash, UserRole.Owner);
+            user.Company = company;
+            return user;
+        }
+
+        /// <summary>
+        /// Adds a member to an existing company (invitations, etc.).
+        /// </summary>
+        public static User Create(long companyId, string firstName, string lastName, string email, string passwordHash, UserRole role)
+        {
+            if (companyId <= 0)
+                throw new ArgumentException("El CompanyId es inválido.");
+
+            if (role == UserRole.PlatformAdmin)
+                throw new ArgumentException("No se puede crear un usuario de plataforma desde este flujo.");
+
+            var user = Build(firstName, lastName, email, passwordHash, role);
+            user.CompanyId = companyId;
+            return user;
+        }
+
+        public void UpdateProfile(string firstName, string lastName)
+        {
+            if (string.IsNullOrWhiteSpace(firstName))
+                throw new ArgumentException("El nombre es obligatorio.");
+
+            if (string.IsNullOrWhiteSpace(lastName))
+                throw new ArgumentException("El apellido es obligatorio.");
+
+            FirstName = firstName.Trim();
+            LastName = lastName.Trim();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void ChangePassword(string passwordHash)
         {
+            if (string.IsNullOrWhiteSpace(passwordHash))
+                throw new ArgumentException("La contraseña es obligatoria.");
+
             PasswordHash = passwordHash;
             UpdatedAt = DateTime.UtcNow;
         }
@@ -44,12 +86,32 @@ namespace FazSeller.Domain.Entities
         public void Deactivate()
         {
             IsActive = false;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void Activate()
         {
             IsActive = true;
             UpdatedAt = DateTime.UtcNow;
+        }
+
+        public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+        private static User Build(string firstName, string lastName, string email, string passwordHash, UserRole role)
+        {
+            if (string.IsNullOrWhiteSpace(firstName))
+                throw new ArgumentException("El nombre es obligatorio.");
+
+            if (string.IsNullOrWhiteSpace(lastName))
+                throw new ArgumentException("El apellido es obligatorio.");
+
+            if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+                throw new ArgumentException("El email no es válido.");
+
+            if (string.IsNullOrWhiteSpace(passwordHash))
+                throw new ArgumentException("La contraseña es obligatoria.");
+
+            return new User(firstName.Trim(), lastName.Trim(), NormalizeEmail(email), passwordHash, role);
         }
     }
 }

@@ -19,9 +19,16 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             _db.Companies.Add(company);
         }
 
-        public async Task<bool> ExistsByRucAsync(string ruc, CancellationToken ct = default)
+        public async Task<bool> ExistsByRucAsync(string ruc, long? excludeCompanyId = null, CancellationToken ct = default)
         {
-            return await _db.Companies.AnyAsync(x => x.Ruc == ruc, ct);
+            if (string.IsNullOrWhiteSpace(ruc))
+                return false;
+
+            ruc = ruc.Trim();
+
+            return await _db.Companies.AnyAsync(
+                x => x.Ruc == ruc && (excludeCompanyId == null || x.Id != excludeCompanyId),
+                ct);
         }
 
         public async Task<IReadOnlyList<Company>> GetAllAsync(CancellationToken ct = default)
@@ -36,6 +43,11 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public async Task<Company?> GetByRucAsync(string ruc, CancellationToken ct = default)
         {
+            if (string.IsNullOrWhiteSpace(ruc))
+                return null;
+
+            ruc = ruc.Trim();
+
             return await _db.Companies.FirstOrDefaultAsync(x => x.Ruc == ruc, ct);
         }
 

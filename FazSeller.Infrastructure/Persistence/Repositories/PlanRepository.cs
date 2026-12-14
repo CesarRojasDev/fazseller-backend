@@ -18,6 +18,12 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             _db.Plans.Add(plan);
         }
 
+        public async Task<Plan?> GetActiveByCodeAsync(string code, CancellationToken ct = default)
+        {
+            // No AsNoTracking: EF would try to INSERT the plan again
+            return await _db.Plans.FirstOrDefaultAsync(p => p.Code == code && p.IsActive, ct);
+        }
+
         public async Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default)
         {
             return await _db.Plans.AnyAsync(x => x.Code == code, ct);

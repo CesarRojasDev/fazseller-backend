@@ -19,57 +19,38 @@ public class PlanUseCases : IPlanUseCases
     public async Task<IReadOnlyList<PlanResponse>> GetAllAsync(CancellationToken ct = default)
     {
         var plans = await _planRepository.GetAllAsync(ct);
-
-        return plans
-            .Select(MapToResponse)
-            .ToList();
+        return plans.Select(MapToResponse).ToList();
     }
 
     public async Task<IReadOnlyList<PlanResponse>> GetAllActiveAsync(CancellationToken ct = default)
     {
         var plans = await _planRepository.GetAllActiveAsync(ct);
-
-        return plans
-            .Select(MapToResponse)
-            .ToList();
+        return plans.Select(MapToResponse).ToList();
     }
 
     public async Task<PlanResponse> GetByIdAsync(long id, CancellationToken ct = default)
-    {
-        var plan = await _planRepository.GetByIdAsync(id, ct) ?? throw new NotFoundException($"Plan con el ID {id} no fue encontrado.");
-        
-        return MapToResponse(plan);
-    }
+        => MapToResponse(await GetPlanOrThrowAsync(id, ct));
 
     public async Task<PlanResponse> GetByCodeAsync(string code, CancellationToken ct = default)
     {
-        var plan = await _planRepository.GetByCodeAsync(code, ct) ?? throw new NotFoundException($"Plan con el código {code} no fue encontrado.");
+        var normalized = Plan.NormalizeCode(code);
+
+        var plan = await _planRepository.GetByCodeAsync(normalized, ct)
+            ?? throw new NotFoundException($"El plan con código {normalized} no fue encontrado.");
 
         return MapToResponse(plan);
     }
 
     public async Task<PlanResponse> CreateAsync(CreatePlanRequest request, CancellationToken ct = default)
     {
-        var exists = await _planRepository.ExistsByCodeAsync(request.Code, ct);
+        var code = Plan.NormalizeCode(request.Code);
 
-        if (exists)
-            throw new ConflictException(
-                $"A plan with code {request.Code} already exists.");
+        if (await _planRepository.ExistsByCodeAsync(code, ct))
+            throw new ConflictException($"Ya existe un plan con el código {code}.");
 
-        var plan = Plan.Create(
-            request.Name,
-            request.Code,
-            request.Price,
-            request.MaxPlatformAccounts,
-            request.MaxProductsPerUpdate,
-            request.MaxUsers,
-            request.MaxProducts,
-            request.MaxExecutionsPerDay,
-            request.HasAutomaticSync,
-            request.HasExcelImport);
+        var plan = Plan.Create(code, ToSpecification(request));
 
         _planRepository.Add(plan);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return MapToResponse(plan);
@@ -77,24 +58,11 @@ public class PlanUseCases : IPlanUseCases
 
     public async Task<PlanResponse> UpdateAsync(long id, UpdatePlanRequest request, CancellationToken ct = default)
     {
-        var plan = await _planRepository.GetByIdAsync(id, ct);
+        var plan = await GetPlanOrThrowAsync(id, ct);
 
-        if (plan is null)
-            throw new NotFoundException($"Plan with ID {id} not found.");
-
-        plan.Update(
-            request.Name,
-            request.Price,
-            request.MaxPlatformAccounts,
-            request.MaxProductsPerUpdate,
-            request.MaxUsers,
-            request.MaxProducts,
-            request.MaxExecutionsPerDay,
-            request.HasAutomaticSync,
-            request.HasExcelImport);
+        plan.Update(ToSpecification(request));
 
         _planRepository.Update(plan);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return MapToResponse(plan);
@@ -102,15 +70,11 @@ public class PlanUseCases : IPlanUseCases
 
     public async Task<PlanResponse> DeactivateAsync(long id, CancellationToken ct = default)
     {
-        var plan = await _planRepository.GetByIdAsync(id, ct);
-
-        if (plan is null)
-            throw new NotFoundException($"Plan with ID {id} not found.");
+        var plan = await GetPlanOrThrowAsync(id, ct);
 
         plan.Deactivate();
 
         _planRepository.Update(plan);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return MapToResponse(plan);
@@ -118,34 +82,66 @@ public class PlanUseCases : IPlanUseCases
 
     public async Task<PlanResponse> ActivateAsync(long id, CancellationToken ct = default)
     {
-        var plan = await _planRepository.GetByIdAsync(id, ct);
-
-        if (plan is null)
-            throw new NotFoundException($"Plan with ID {id} not found.");
+        var plan = await GetPlanOrThrowAsync(id, ct);
 
         plan.Activate();
 
         _planRepository.Update(plan);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return MapToResponse(plan);
     }
 
-    internal static PlanResponse MapToResponse(Plan plan)
+    private async Task<Plan> GetPlanOrThrowAsync(long id, CancellationToken ct) =>
+        await _planRepository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"El plan con ID {id} no fue encontrado.");
+
+    private static PlanSpecification ToSpecification(CreatePlanRequest r) => new()
     {
-        return new PlanResponse(
-            plan.Id,
-            plan.Name,
-            plan.Code,
-            plan.Price,
-            plan.MaxPlatformAccounts,
-            plan.MaxProductsPerUpdate,
-            plan.MaxUsers,
-            plan.MaxProducts,
-            plan.MaxExecutionsPerDay,
-            plan.HasAutomaticSync,
-            plan.HasExcelImport,
-            plan.IsActive);
-    }
+        Name = r.Name,
+        MonthlyPrice = r.MonthlyPrice,
+        YearlyPrice = r.YearlyPrice,
+        MaxProducts = r.MaxProducts,
+        MaxProductsPerUpdate = r.MaxProductsPerUpdate,
+        MaxPlatformAccounts = r.MaxPlatformAccounts,
+        MaxUsers = r.MaxUsers,
+        MaxExecutionsPerDay = r.MaxExecutionsPerDay,
+        MaxCatalogsPerMonth = r.MaxCatalogsPerMonth,
+        MaxSalesPerMonth = r.MaxSalesPerMonth,
+        HasAutomaticSync = r.HasAutomaticSync,
+        HasBulkGeneration = r.HasBulkGeneration,
+        HasInvoicing = r.HasInvoicing,
+        HasPrioritySupport = r.HasPrioritySupport,
+        ExcelImport = r.ExcelImport,
+        Templates = r.Templates,
+        Customization = r.Customization
+    };
+
+    private static PlanSpecification ToSpecification(UpdatePlanRequest r) => new()
+    {
+        Name = r.Name,
+        MonthlyPrice = r.MonthlyPrice,
+        YearlyPrice = r.YearlyPrice,
+        MaxProducts = r.MaxProducts,
+        MaxProductsPerUpdate = r.MaxProductsPerUpdate,
+        MaxPlatformAccounts = r.MaxPlatformAccounts,
+        MaxUsers = r.MaxUsers,
+        MaxExecutionsPerDay = r.MaxExecutionsPerDay,
+        MaxCatalogsPerMonth = r.MaxCatalogsPerMonth,
+        MaxSalesPerMonth = r.MaxSalesPerMonth,
+        HasAutomaticSync = r.HasAutomaticSync,
+        HasBulkGeneration = r.HasBulkGeneration,
+        HasInvoicing = r.HasInvoicing,
+        HasPrioritySupport = r.HasPrioritySupport,
+        ExcelImport = r.ExcelImport,
+        Templates = r.Templates,
+        Customization = r.Customization
+    };
+
+    internal static PlanResponse MapToResponse(Plan p) => new(
+        p.Id, p.Code, p.Name, p.MonthlyPrice, p.YearlyPrice,
+        p.MaxProducts, p.MaxProductsPerUpdate, p.MaxPlatformAccounts, p.MaxUsers,
+        p.MaxExecutionsPerDay, p.MaxCatalogsPerMonth, p.MaxSalesPerMonth,
+        p.HasAutomaticSync, p.HasBulkGeneration, p.HasInvoicing, p.HasPrioritySupport,
+        p.ExcelImport, p.Templates, p.Customization, p.IsActive);
 }

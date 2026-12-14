@@ -17,13 +17,7 @@ namespace FazSeller.Api.Controllers
             _planUseCases = planUseCases;
         }
 
-        [HttpGet]
-        public async Task<IActionResult> GetAll(CancellationToken ct)
-        {
-            var plans = await _planUseCases.GetAllAsync(ct);
-
-            return Ok(plans);
-        }
+        // ---------- Any authenticated user ----------
 
         [HttpGet("active")]
         public async Task<IActionResult> GetAllActive(CancellationToken ct)
@@ -49,7 +43,19 @@ namespace FazSeller.Api.Controllers
             return Ok(plan);
         }
 
+        // ---------- FazSeller staff only ----------
+
+        [HttpGet]
+        [Authorize(Roles = "PlatformAdmin")]
+        public async Task<IActionResult> GetAll(CancellationToken ct)
+        {
+            var plans = await _planUseCases.GetAllAsync(ct);
+
+            return Ok(plans);
+        }
+
         [HttpPost]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Create([FromBody] CreatePlanRequest request, CancellationToken ct)
         {
             var plan = await _planUseCases.CreateAsync(request, ct);
@@ -61,6 +67,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Update(long id, [FromBody] UpdatePlanRequest request, CancellationToken ct)
         {
             var plan = await _planUseCases.UpdateAsync(id, request, ct);
@@ -69,6 +76,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPatch("{id:long}/deactivate")]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Deactivate(long id, CancellationToken ct)
         {
             await _planUseCases.DeactivateAsync(id, ct);
@@ -77,6 +85,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPatch("{id:long}/activate")]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Activate(long id, CancellationToken ct)
         {
             await _planUseCases.ActivateAsync(id, ct);

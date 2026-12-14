@@ -1,5 +1,4 @@
-﻿
-using FazSeller.Application.DTOs;
+﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.IRepository;
 using FazSeller.Application.UseCases.Companies;
@@ -31,12 +30,7 @@ namespace FazSeller.Application.UseCases.Subscriptions
         }
 
         public async Task<SubscriptionResponse> GetByIdAsync(long id, long companyId, CancellationToken ct = default)
-        {
-            var subscription = await _subscriptionRepository.GetByIdAsync(id, companyId, ct)
-                ?? throw new NotFoundException($"La suscripción con ID {id} no fue encontrada.");
-
-            return MapToResponse(subscription);
-        }
+            => MapToResponse(await GetSubscriptionOrThrowAsync(id, companyId, ct));
 
         public async Task<SubscriptionResponse?> GetActiveByCompanyAsync(long companyId, CancellationToken ct = default)
         {
@@ -50,10 +44,9 @@ namespace FazSeller.Application.UseCases.Subscriptions
             if (existingActive is not null)
                 throw new ConflictException($"La empresa con ID {companyId} ya tiene una suscripción activa.");
 
-            var plan = await _planRepository.GetByIdAsync(request.PlanId, ct)
-                ?? throw new NotFoundException($"El plan con ID {request.PlanId} no fue encontrado.");
+            var plan = await GetPlanOrThrowAsync(request.PlanId, ct);
 
-            var subscription = Subscription.Create(companyId, request.PlanId);
+            var subscription = Subscription.Create(companyId, plan, request.BillingCycle);
 
             _subscriptionRepository.Add(subscription);
             await _unitOfWork.SaveChangesAsync(ct);
@@ -64,13 +57,10 @@ namespace FazSeller.Application.UseCases.Subscriptions
 
         public async Task<SubscriptionResponse> ChangePlanAsync(long id, long companyId, ChangeSubscriptionPlanRequest request, CancellationToken ct = default)
         {
-            var subscription = await _subscriptionRepository.GetByIdAsync(id, companyId, ct)
-                ?? throw new NotFoundException($"La suscripción con ID {id} no fue encontrada.");
+            var subscription = await GetSubscriptionOrThrowAsync(id, companyId, ct);
+            var plan = await GetPlanOrThrowAsync(request.PlanId, ct);
 
-            var plan = await _planRepository.GetByIdAsync(request.PlanId, ct)
-                ?? throw new NotFoundException($"El plan con ID {request.PlanId} no fue encontrado.");
-
-            subscription.ChangePlan(request.PlanId);
+            subscription.ChangePlan(plan, request.BillingCycle);
 
             _subscriptionRepository.Update(subscription);
             await _unitOfWork.SaveChangesAsync(ct);
@@ -81,8 +71,7 @@ namespace FazSeller.Application.UseCases.Subscriptions
 
         public async Task CancelAsync(long id, long companyId, CancellationToken ct = default)
         {
-            var subscription = await _subscriptionRepository.GetByIdAsync(id, companyId, ct)
-                ?? throw new NotFoundException($"La suscripción con ID {id} no fue encontrada.");
+            var subscription = await GetSubscriptionOrThrowAsync(id, companyId, ct);
 
             subscription.Cancel();
 
@@ -90,27 +79,32 @@ namespace FazSeller.Application.UseCases.Subscriptions
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
-        private static SubscriptionResponse MapToResponse(Subscription s)
-        {
-            return new SubscriptionResponse(
-                s.Id,
-                s.StartDate,
-                s.EndDate,
-                s.Status,
-                CompanyUseCases.MapToResponse(s.Company),
-                PlanUseCases.MapToResponse(s.Plan)
-            );
-        }
-
         public async Task ActivateAsync(long id, long companyId, CancellationToken ct = default)
         {
-            var subscription = await _subscriptionRepository.GetByIdAsync(id, companyId, ct)
-                    ?? throw new NotFoundException($"La suscripción con ID {id} no fue encontrada.");
+            var subscription = await GetSubscriptionOrThrowAsync(id, companyId, ct);
 
             subscription.Activate();
 
             _subscriptionRepository.Update(subscription);
             await _unitOfWork.SaveChangesAsync(ct);
         }
+
+        private async Task<Subscription> GetSubscriptionOrThrowAsync(long id, long companyId, CancellationToken ct) =>
+            await _subscriptionRepository.GetByIdAsync(id, companyId, ct)
+                ?? throw new NotFoundException($"La suscripción con ID {id} no fue encontrada.");
+
+        private async Task<Plan> GetPlanOrThrowAsync(long planId, CancellationToken ct) =>
+            await _planRepository.GetByIdAsync(planId, ct)
+                ?? throw new NotFoundException($"El plan con ID {planId} no fue encontrado.");
+
+        private static SubscriptionResponse MapToResponse(Subscription s) => new(
+            s.Id,
+            s.StartDate,
+            s.EndDate,
+            s.BillingCycle,
+            s.CurrentPeriodEnd,
+            s.Status,
+            CompanyUseCases.MapToResponse(s.Company),
+            PlanUseCases.MapToResponse(s.Plan));
     }
 }

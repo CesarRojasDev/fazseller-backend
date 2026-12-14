@@ -3,63 +3,98 @@ using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
 using FazSeller.Domain.Entities;
-using FazSeller.Domain.Enums;
 
 namespace FazSeller.Application.UseCases.Auth
 {
     public class AuthUseCase : IAuthUseCases
     {
+        private const string FreePlanCode = "FREE";
+        private const int MinPasswordLength = 8;
+
         private readonly IUserRepository _userRepository;
+        private readonly ICompanyRepository _companyRepository;
+        private readonly IPlanRepository _planRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IUnitOfWork _unitOfWork;
 
         public AuthUseCase(
             IUserRepository userRepository,
+            ICompanyRepository companyRepository,
+            IPlanRepository planRepository,
             IPasswordHasher passwordHasher,
             IJwtTokenService jwtTokenService,
             IUnitOfWork unitOfWork)
         {
             _userRepository = userRepository;
+            _companyRepository = companyRepository;
+            _planRepository = planRepository;
             _passwordHasher = passwordHasher;
             _jwtTokenService = jwtTokenService;
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
+        public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
         {
-            var existing = await _userRepository.GetByEmailAsync(request.Email);
+            if (string.IsNullOrWhiteSpace(request.Email))
+                throw new ArgumentException("El correo electrónico es obligatorio.");
+
+            if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < MinPasswordLength)
+                throw new ArgumentException($"La contraseña debe tener al menos {MinPasswordLength} caracteres.");
+
+            var email = User.NormalizeEmail(request.Email);
+
+            var existing = await _userRepository.GetByEmailAsync(email);
             if (existing is not null)
-                throw new ConflictException($"El correo electrónico {request.Email} ya está en uso.");
+                throw new ConflictException($"El correo electrónico {email} ya está en uso.");
+
+            var plan = await _planRepository.GetActiveByCodeAsync(FreePlanCode, ct)
+                ?? throw new InvalidOperationException($"No existe el plan {FreePlanCode}. Revisa los datos iniciales.");
+
+            var businessName = string.IsNullOrWhiteSpace(request.BusinessName)
+                ? $"{request.FirstName} {request.LastName}".Trim()
+                : request.BusinessName;
+
+            var company = Company.Create(businessName, email: email);
+            company.StartSubscription(plan);
 
             var passwordHash = _passwordHasher.Hash(request.Password);
 
-            var user = new User(
-                request.CompanyId,
+            var user = User.CreateOwner(
+                company,
                 request.FirstName,
                 request.LastName,
-                request.Email,
-                passwordHash,
-                UserRole.Operator
-            );
+                email,
+                passwordHash);
 
+            _companyRepository.Add(company);   // also inserts the subscription (navigation)
             _userRepository.Add(user);
-            await _unitOfWork.SaveChangesAsync();
+
+            await _unitOfWork.SaveChangesAsync(ct);   // single transaction
+
             return BuildResponse(user);
         }
 
-        public async Task<AuthResponse> LoginAsync(LoginRequest request)
+        public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
         {
-            var user = await _userRepository.GetByEmailAsync(request.Email);
+            if (string.IsNullOrWhiteSpace(request.Email))
+                throw new InvalidCredentialsException();
+
+            var user = await _userRepository.GetByEmailAsync(User.NormalizeEmail(request.Email));
             if (user is null || !user.IsActive)
                 throw new InvalidCredentialsException();
 
             if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
                 throw new InvalidCredentialsException();
 
+            var company = await _companyRepository.GetByIdAsync(user.CompanyId, ct);
+            if (company is null || !company.IsActive)
+                throw new InvalidCredentialsException();
+
             user.UpdateLastLogin();
             _userRepository.Update(user);
-            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return BuildResponse(user);
         }
 
