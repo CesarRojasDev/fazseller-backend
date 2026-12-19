@@ -1,5 +1,6 @@
 ﻿
 using FazSeller.Domain.Common;
+using FazSeller.Domain.Enums;
 
 namespace FazSeller.Domain.Entities
 {
@@ -11,7 +12,7 @@ namespace FazSeller.Domain.Entities
         public string? Description { get; private set; }
         public decimal? Price { get; private set; }
         public decimal? Cost { get; private set; }
-        public int? Stock { get; private set; }
+        public int Stock { get; private set; }
         public string? ImageUrl { get; private set; }
         public bool IsActive { get; private set; } = true;
         public Company Company { get; private set; } = null!;
@@ -37,6 +38,45 @@ namespace FazSeller.Domain.Entities
                 throw new ArgumentException("El SKU es obligatorio.");
 
             return new Product(companyId, sku.Trim(), name?.Trim(), description?.Trim());
+        }
+
+        public void ChangePrice(decimal price)
+        {
+            if (price < 0) throw new ArgumentException("El precio es inválido.");
+            Price = price;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public StockMovement ReceivePurchase(int quantity, decimal unitCost, long purchaseId)
+        {
+            if (quantity <= 0) throw new ArgumentException("La cantidad debe ser mayor a cero.");
+            if (unitCost < 0) throw new ArgumentException("El costo es inválido.");
+
+            // Costo promedio ponderado
+            Cost = Stock <= 0 || Cost is null
+                ? unitCost
+                : (Stock * Cost.Value + quantity * unitCost) / (Stock + quantity);
+
+            return AddStock(quantity, StockMovementType.Purchase, purchaseId);
+        }
+
+        public StockMovement AddStock(int quantity, StockMovementType type, long referenceId)
+        {
+            if (quantity <= 0) throw new ArgumentException("La cantidad debe ser mayor a cero.");
+
+            Stock += quantity;
+            UpdatedAt = DateTime.UtcNow;
+            return StockMovement.Create(this, quantity, type, referenceId);
+        }
+
+        public StockMovement RemoveStock(int quantity, StockMovementType type, long referenceId)
+        {
+            if (quantity <= 0) throw new ArgumentException("La cantidad debe ser mayor a cero.");
+            if (quantity > Stock) throw new InvalidOperationException($"Stock insuficiente para {Sku}.");
+
+            Stock -= quantity;
+            UpdatedAt = DateTime.UtcNow;
+            return StockMovement.Create(this, -quantity, type, referenceId);
         }
 
         public void Rename(string? name)

@@ -16,9 +16,8 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         }
 
         public Task<Product?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
-            _db.Products
-                .Include(p => p.Company)
-                .FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
+           _db.Products
+               .FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
 
         public async Task<PagedResponse<Product>> GetAllAsync(long companyId, ProductFilterRequest filter, CancellationToken ct = default)
         {
@@ -59,7 +58,6 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public async Task<IReadOnlyList<Product>> GetByCompanyIdAsync(long companyId, CancellationToken ct = default) =>
             await _db.Products
                 .AsNoTracking()
-                .Include(p => p.Company)
                 .Where(p => p.CompanyId == companyId)
                 .ToListAsync(ct);
 

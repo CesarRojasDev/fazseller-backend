@@ -17,6 +17,10 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<User> Users => Set<User>();
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<Plan> Plans => Set<Plan>();
+        public DbSet<Supplier> Suppliers => Set<Supplier>();
+        public DbSet<Purchase> Purchases => Set<Purchase>();
+        public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
+        public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

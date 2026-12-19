@@ -58,17 +58,20 @@ namespace FazSeller.Application.UseCases.Products
                     $"Alcanzaste el límite de {subscription.Plan.MaxProducts} producto(s) permitidos por tu plan '{subscription.Plan.Name}'. " +
                     "Actualiza tu plan para agregar más.");
 
-            var skuExists = await _productRepository.ExistsBySkuAsync(companyId, request.Sku, ct);
-            if (skuExists)
-                throw new ConflictException($"Ya existe un producto con el SKU '{request.Sku}' en esta empresa.");
+            var sku = request.Sku?.Trim();
+            if (string.IsNullOrWhiteSpace(sku))
+                throw new ArgumentException("El SKU es obligatorio.");
 
-            var product = Product.Create(companyId, request.Sku, request.Name);
+            var skuExists = await _productRepository.ExistsBySkuAsync(companyId, sku, ct);
+            if (skuExists)
+                throw new ConflictException($"Ya existe un producto con el SKU '{sku}' en esta empresa.");
+
+            var product = Product.Create(companyId, sku, request.Name);
 
             _productRepository.Add(product);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var created = await _productRepository.GetByIdAsync(product.Id, companyId, ct);
-            return MapToResponse(created!);
+            return MapToResponse(product);
         }
 
         public async Task<ProductResponse> RenameAsync(long id, long companyId, RenameProductRequest request, CancellationToken ct = default)
@@ -78,7 +81,6 @@ namespace FazSeller.Application.UseCases.Products
 
             product.Rename(request.Name);
 
-            _productRepository.Update(product);
             await _unitOfWork.SaveChangesAsync(ct);
 
             return MapToResponse(product);
@@ -91,7 +93,6 @@ namespace FazSeller.Application.UseCases.Products
 
             product.Deactivate();
 
-            _productRepository.Update(product);
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
@@ -102,18 +103,23 @@ namespace FazSeller.Application.UseCases.Products
 
             product.Activate();
 
-            _productRepository.Update(product);
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
         public async Task<ProductResponse> ChangeSkuAsync(long id, long companyId, ChangeSkuRequest request, CancellationToken ct = default)
         {
             var product = await _productRepository.GetByIdAsync(id, companyId, ct)
-                            ?? throw new NotFoundException($"El producto con ID {id} no fue encontrado.");
+                ?? throw new NotFoundException($"El producto con ID {id} no fue encontrado.");
 
-            product.ChangeSku(request.Sku);
+            var sku = request.Sku?.Trim();
+            if (string.IsNullOrWhiteSpace(sku))
+                throw new ArgumentException("El SKU es obligatorio.");
 
-            _productRepository.Update(product);
+            if (!string.Equals(sku, product.Sku, StringComparison.OrdinalIgnoreCase)
+                && await _productRepository.ExistsBySkuAsync(companyId, sku, ct))
+                throw new ConflictException($"Ya existe un producto con el SKU '{sku}' en esta empresa.");
+
+            product.ChangeSku(sku);
             await _unitOfWork.SaveChangesAsync(ct);
 
             return MapToResponse(product);
