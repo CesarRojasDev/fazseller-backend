@@ -7,10 +7,14 @@ namespace FazSeller.Application.DTOs
     public record ChangeSkuRequest(string? Sku);
 
     public record ProductResponse(
-        long Id,
-        string Sku,
-        string? Name,
-        string? Description,
-        bool IsActive
+    long Id,
+    string Sku,
+    string? Name,
+    string? Description,
+    decimal? Price,
+    decimal? Cost,
+    int Stock,
+    string? ImageUrl,
+    bool IsActive
     );
 }

@@ -7,8 +7,8 @@ namespace FazSeller.Domain.Entities
         public long SaleId { get; private set; }
         public long ProductId { get; private set; }
         public int Quantity { get; private set; }
-        public decimal UnitPrice { get; private set; }
-        public decimal UnitCost { get; private set; } // para calcular la ganancia
+        public decimal UnitPrice { get; private set; }   // precio con IGV, tomado del producto
+        public decimal LineTotal { get; private set; }
         public Product Product { get; private set; } = null!;
 
         private SaleItem() { }
@@ -23,10 +23,9 @@ namespace FazSeller.Domain.Entities
                 ProductId = productId,
                 Quantity = quantity,
                 UnitPrice = unitPrice,
+                LineTotal = Math.Round(quantity * unitPrice, 2, MidpointRounding.AwayFromZero),
                 CreatedAt = DateTime.UtcNow
             };
         }
-
-        public void SetCost(decimal unitCost) => UnitCost = unitCost;
     }
 }

@@ -18,12 +18,15 @@ namespace FazSeller.Application.UseCases.Auth
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IUnitOfWork _unitOfWork;
 
+        private readonly ISubscriptionRepository _subscriptionRepository;
+
         public AuthUseCase(
             IUserRepository userRepository,
             ICompanyRepository companyRepository,
             IPlanRepository planRepository,
             IPasswordHasher passwordHasher,
             IJwtTokenService jwtTokenService,
+            ISubscriptionRepository subscriptionRepository,
             IUnitOfWork unitOfWork)
         {
             _userRepository = userRepository;
@@ -31,7 +34,26 @@ namespace FazSeller.Application.UseCases.Auth
             _planRepository = planRepository;
             _passwordHasher = passwordHasher;
             _jwtTokenService = jwtTokenService;
+            _subscriptionRepository = subscriptionRepository;
             _unitOfWork = unitOfWork;
+        }
+
+        public async Task<MeResponse> GetMeAsync(long userId, CancellationToken ct = default)
+        {
+            var user = await _userRepository.GetByIdAsync(userId, ct)
+                ?? throw new InvalidCredentialsException();
+
+            var company = await _companyRepository.GetByIdAsync(user.CompanyId, ct)
+                ?? throw new InvalidCredentialsException();
+
+            // Ajusta al método real de tu ISubscriptionRepository
+            var subscription = await _subscriptionRepository.GetActiveByCompanyIdAsync(company.Id, ct);
+            var plan = subscription?.Plan;
+
+            return new MeResponse(
+                user.Id, user.FirstName, user.LastName, user.Email, user.Role.ToString(),
+                company.Id, company.Name,
+                plan?.Code ?? "", plan?.Name ?? "", plan?.MaxProducts ?? 0);
         }
 
         public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default)

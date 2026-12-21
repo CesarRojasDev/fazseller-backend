@@ -78,6 +78,6 @@ namespace FazSeller.Api.Controllers
              var result = await _importProductsUseCase.ExecuteAsync(request, ct);
 
              return Ok(result);
-         }
+        }
     }
 }

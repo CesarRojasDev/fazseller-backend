@@ -132,6 +132,10 @@ namespace FazSeller.Application.UseCases.Products
                 product.Sku,
                 product.Name,
                 product.Description,
+                product.Price,
+                product.Cost,
+                product.Stock,
+                product.ImageUrl,
                 product.IsActive);
         }
     }

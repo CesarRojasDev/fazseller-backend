@@ -1,5 +1,4 @@
-﻿
-using FazSeller.Domain.Entities;
+﻿using FazSeller.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

@@ -29,7 +29,47 @@ namespace FazSeller.Application.UseCases.Purchases
         public async Task<PurchaseResponse> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
             MapToResponse(await FindAsync(id, companyId, ct));
 
-        public async Task<PurchaseResponse> CreateAsync(long companyId, CreatePurchaseRequest request, CancellationToken ct = default)
+        public async Task<PurchaseResponse> CreateAsDraftAsync(
+          long companyId, CreatePurchaseRequest request, CancellationToken ct = default)
+        {
+            var purchase = await BuildPurchaseAsync(companyId, request, ct);
+
+            _purchaseRepository.Add(purchase);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return MapToResponse(await FindAsync(purchase.Id, companyId, ct));
+        }
+
+        public async Task<PurchaseResponse> CreateAndReceiveAsync(
+           long companyId, CreatePurchaseRequest request, CancellationToken ct = default)
+        {
+            var purchase = await BuildPurchaseAsync(companyId, request, ct);
+
+            _purchaseRepository.Add(purchase);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            var saved = await FindAsync(purchase.Id, companyId, ct);   // carga Items + Product
+            ApplyReceive(saved);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return MapToResponse(saved);
+        }
+
+        public async Task<PurchaseResponse> ReceiveAsync(long id, long companyId, CancellationToken ct = default)
+        {
+            var purchase = await FindAsync(id, companyId, ct);
+
+            if (purchase.Status != PurchaseStatus.Draft)
+                throw new ConflictException("Solo se puede recibir una compra en borrador.");
+
+            ApplyReceive(purchase);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return MapToResponse(purchase);
+        }
+
+        private async Task<Purchase> BuildPurchaseAsync(
+    long companyId, CreatePurchaseRequest request, CancellationToken ct)
         {
             if (request.Items is null || request.Items.Count == 0)
                 throw new ArgumentException("La compra debe tener al menos un producto.");
@@ -58,19 +98,11 @@ namespace FazSeller.Application.UseCases.Purchases
             if (request.Discount > 0)
                 purchase.ApplyDiscount(request.Discount);
 
-            _purchaseRepository.Add(purchase);
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            return MapToResponse(await FindAsync(purchase.Id, companyId, ct));
+            return purchase;
         }
 
-        public async Task<PurchaseResponse> ReceiveAsync(long id, long companyId, CancellationToken ct = default)
+        private void ApplyReceive(Purchase purchase)
         {
-            var purchase = await FindAsync(id, companyId, ct);
-
-            if (purchase.Status != PurchaseStatus.Draft)
-                throw new ConflictException("Solo se puede recibir una compra en borrador.");
-
             purchase.MarkAsReceived();
 
             foreach (var item in purchase.Items)
@@ -80,12 +112,7 @@ namespace FazSeller.Application.UseCases.Purchases
 
                 _purchaseRepository.AddStockMovement(movement);
             }
-
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            return MapToResponse(purchase);
         }
-
         private async Task<Purchase> FindAsync(long id, long companyId, CancellationToken ct) =>
             await _purchaseRepository.GetByIdAsync(id, companyId, ct)
                 ?? throw new NotFoundException($"La compra con ID {id} no fue encontrada.");

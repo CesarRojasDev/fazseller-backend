@@ -32,9 +32,9 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             return await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
         }
 
-        public async Task<User?> GetByIdAsync(long id)
+        public async Task<User?> GetByIdAsync(long id, CancellationToken ct = default)
         {
-            return await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+            return await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         }
 
         public void Add(User user)

@@ -12,6 +12,7 @@ using FazSeller.Application.UseCases.Platforms;
 using FazSeller.Application.UseCases.Products;
 using FazSeller.Application.UseCases.ProductsPlaform;
 using FazSeller.Application.UseCases.Purchases;
+using FazSeller.Application.UseCases.Sales;
 using FazSeller.Application.UseCases.Subscriptions;
 using FazSeller.Application.UseCases.Users;
 using FazSeller.Infrastructure.Imports.ProductPlatforms;
@@ -99,6 +100,7 @@ builder.Services.AddScoped<IExcelProductImportReader, ExcelProductImportReader>(
 builder.Services.AddScoped<IProductPlatformRepository, ProductPlatformRepository>();
 builder.Services.AddScoped<IExcelProductPlatformImportReader, ExcelProductPlatformImportReader>();
 builder.Services.AddScoped<IPurchaseRepository, PurchaseRepository>();
+builder.Services.AddScoped<ISaleRepository, SaleRepository>();
 // ============================================================
 // SERVICIOS DE SEGURIDAD (Hash + JWT)
 // ============================================================
@@ -121,13 +123,26 @@ builder.Services.AddScoped<IImportProductsUseCase, ImportProductsUseCase>();
 builder.Services.AddScoped<IProductPlatformUseCases, ProductPlatformUseCases>();
 builder.Services.AddScoped<IImportProductPlatformsUseCase, ImportProductPlatformsUseCase>();
 builder.Services.AddScoped<IUserUseCases, UserUseCases>();
-
 builder.Services.AddScoped<IPurchaseUseCases, PurchaseUseCases>();
+builder.Services.AddScoped<ISaleUseCases, SaleUseCases>();
+
 // ============================================================
 // MANEJO GLOBAL DE EXCEPCIONES
 // ============================================================
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+
+// ============================================================
+// CORS
+// ============================================================
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins("http://localhost:3000")
+              .AllowAnyHeader()
+              .AllowAnyMethod());
+});
 
 var app = builder.Build();
 
@@ -142,8 +157,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
-
 app.UseHttpsRedirection();
+app.UseCors("Frontend");
 
 // El orden importa: Authentication SIEMPRE antes de Authorization
 app.UseAuthentication();

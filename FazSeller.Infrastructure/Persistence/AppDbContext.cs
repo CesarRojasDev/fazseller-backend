@@ -21,6 +21,22 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<Purchase> Purchases => Set<Purchase>();
         public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
         public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+        public DbSet<Sale> Sales => Set<Sale>();
+        public DbSet<SaleItem> SaleItems => Set<SaleItem>();
+        public DbSet<SalePayment> SalePayments => Set<SalePayment>();
+        public DbSet<SaleDocument> SaleDocuments => Set<SaleDocument>();
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            // Todos los enums se guardan como texto (Completed, Cash, Boleta...)
+            configurationBuilder.Properties<Enum>()
+                .HaveConversion<string>()
+                .HaveMaxLength(30);
+
+            // Todos los decimales con 2 decimales, salvo que una configuración diga otra cosa
+            configurationBuilder.Properties<decimal>()
+                .HavePrecision(18, 2);
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

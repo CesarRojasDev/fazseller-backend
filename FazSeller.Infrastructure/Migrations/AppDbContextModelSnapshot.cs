@@ -229,7 +229,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("message");
 
                     b.Property<decimal?>("NewPrice")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("new_price");
 
                     b.Property<int?>("NewStock")
@@ -237,7 +238,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("new_stock");
 
                     b.Property<decimal?>("PreviousPrice")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("previous_price");
 
                     b.Property<int?>("PreviousStock")
@@ -284,11 +286,14 @@ namespace FazSeller.Infrastructure.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal>("Amount")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
-                    b.Property<int>("BillingCycle")
-                        .HasColumnType("integer")
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("billing_cycle");
 
                     b.Property<long>("CompanyId")
@@ -299,8 +304,10 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<int>("Currency")
-                        .HasColumnType("integer")
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("currency");
 
                     b.Property<string>("ExternalPaymentId")
@@ -369,14 +376,14 @@ namespace FazSeller.Infrastructure.Migrations
 
                     b.Property<string>("Customization")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("customization");
 
                     b.Property<string>("ExcelImport")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("excel_import");
 
                     b.Property<bool>("HasAutomaticSync")
@@ -428,7 +435,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("max_users");
 
                     b.Property<decimal>("MonthlyPrice")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("monthly_price");
 
                     b.Property<string>("Name")
@@ -438,8 +446,8 @@ namespace FazSeller.Infrastructure.Migrations
 
                     b.Property<string>("Templates")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("templates");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -447,7 +455,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("updated_at");
 
                     b.Property<decimal>("YearlyPrice")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("yearly_price");
 
                     b.HasKey("Id")
@@ -565,7 +574,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("company_id");
 
                     b.Property<decimal?>("Cost")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("cost");
 
                     b.Property<DateTime>("CreatedAt")
@@ -589,7 +599,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("name");
 
                     b.Property<decimal?>("Price")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("price");
 
                     b.Property<string>("Sku")
@@ -629,7 +640,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<decimal?>("CurrentPrice")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("current_price");
 
                     b.Property<int?>("CurrentStock")
@@ -657,7 +669,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("product_id");
 
                     b.Property<decimal?>("SentPrice")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("sent_price");
 
                     b.Property<int?>("SentStock")
@@ -704,7 +717,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<decimal>("Discount")
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("discount");
 
                     b.Property<string>("DocumentNumber")
@@ -712,16 +726,21 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("document_number");
 
-                    b.Property<int>("DocumentType")
-                        .HasColumnType("integer")
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("document_type");
 
                     b.Property<decimal>("Igv")
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("igv");
 
-                    b.Property<int>("IgvMode")
-                        .HasColumnType("integer")
+                    b.Property<string>("IgvMode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("igv_mode");
 
                     b.Property<string>("Notes")
@@ -733,13 +752,16 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("date")
                         .HasColumnName("purchase_date");
 
-                    b.Property<int>("Status")
+                    b.Property<string>("Status")
                         .IsConcurrencyToken()
-                        .HasColumnType("integer")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("status");
 
                     b.Property<decimal>("Subtotal")
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("subtotal");
 
                     b.Property<long>("SupplierId")
@@ -747,11 +769,13 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("supplier_id");
 
                     b.Property<decimal>("TaxableBase")
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxable_base");
 
                     b.Property<decimal>("Total")
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("total");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -798,7 +822,8 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnName("quantity");
 
                     b.Property<decimal>("UnitCost")
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("unit_cost");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -815,6 +840,295 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasDatabaseName("ix_purchase_items_purchase_id");
 
                     b.ToTable("purchase_items", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.Sale", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount_paid");
+
+                    b.Property<long?>("CashSessionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cash_session_id");
+
+                    b.Property<decimal>("ChangeGiven")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("change_given");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("CustomerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("customer_id");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("discount");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<long?>("ParentSaleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("parent_sale_id");
+
+                    b.Property<DateTime>("SoldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sold_at");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sales");
+
+                    b.HasIndex("ParentSaleId")
+                        .HasDatabaseName("ix_sales_parent_sale_id");
+
+                    b.HasIndex("CompanyId", "CustomerId")
+                        .HasDatabaseName("ix_sales_company_id_customer_id");
+
+                    b.HasIndex("CompanyId", "SoldAt")
+                        .HasDatabaseName("ix_sales_company_id_sold_at");
+
+                    b.ToTable("sales", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.SaleDocument", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<int>("Correlative")
+                        .HasColumnType("integer")
+                        .HasColumnName("correlative");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CustomerDocumentNumber")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("customer_document_number");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("document_number");
+
+                    b.Property<decimal>("Igv")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("igv");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("reason");
+
+                    b.Property<long?>("ReferenceDocumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reference_document_id");
+
+                    b.Property<long>("SaleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sale_id");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("series");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TaxableBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("taxable_base");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sale_documents");
+
+                    b.HasIndex("ReferenceDocumentId")
+                        .HasDatabaseName("ix_sale_documents_reference_document_id");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_sale_documents_sale_id");
+
+                    b.HasIndex("CompanyId", "Series", "Correlative")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sale_documents_company_id_series_correlative");
+
+                    b.ToTable("sale_documents", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.SaleItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("line_total");
+
+                    b.Property<long>("ProductId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<long>("SaleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sale_id");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sale_items");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_sale_items_product_id");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_sale_items_sale_id");
+
+                    b.ToTable("sale_items", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.SalePayment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reference");
+
+                    b.Property<long>("SaleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sale_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sale_payments");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_sale_payments_sale_id");
+
+                    b.ToTable("sale_payments", (string)null);
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.StockMovement", b =>
@@ -850,8 +1164,10 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("stock_after");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer")
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("type");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -876,8 +1192,10 @@ namespace FazSeller.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int>("BillingCycle")
-                        .HasColumnType("integer")
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("billing_cycle");
 
                     b.Property<long>("CompanyId")
@@ -1181,6 +1499,60 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("FazSeller.Domain.Entities.Sale", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("ParentSaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_sales_parent_sale_id");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.SaleDocument", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.SaleDocument", null)
+                        .WithMany()
+                        .HasForeignKey("ReferenceDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sale_documents_sale_documents_reference_document_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Sale", null)
+                        .WithMany("Documents")
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sale_documents_sales_sale_id");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.SaleItem", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sale_items_products_product_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Sale", null)
+                        .WithMany("Items")
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sale_items_sales_sale_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.SalePayment", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Sale", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sale_payments_sales_sale_id");
+                });
+
             modelBuilder.Entity("FazSeller.Domain.Entities.StockMovement", b =>
                 {
                     b.HasOne("FazSeller.Domain.Entities.Product", "Product")
@@ -1256,6 +1628,15 @@ namespace FazSeller.Infrastructure.Migrations
             modelBuilder.Entity("FazSeller.Domain.Entities.Purchase", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.Sale", b =>
+                {
+                    b.Navigation("Documents");
+
+                    b.Navigation("Items");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Subscription", b =>

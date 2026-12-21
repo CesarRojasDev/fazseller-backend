@@ -3,7 +3,7 @@
     public enum SaleStatus
     {
         Draft = 1, 
-        Confirmed = 2, 
+        Completed = 2, 
         Cancelled = 3
     }
 }

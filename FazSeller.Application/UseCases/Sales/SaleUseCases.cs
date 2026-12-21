@@ -1,0 +1,188 @@
+﻿using FazSeller.Application.DTOs;
+using FazSeller.Application.Exceptions;
+using FazSeller.Application.IRepository;
+using FazSeller.Domain.Entities;
+using FazSeller.Domain.Enums;
+
+namespace FazSeller.Application.UseCases.Sales
+{
+    public class SaleUseCases : ISaleUseCases
+    {
+        private readonly ISaleRepository _saleRepository;
+        private readonly IUnitOfWork _unitOfWork;
+
+        public SaleUseCases(ISaleRepository saleRepository, IUnitOfWork unitOfWork)
+        {
+            _saleRepository = saleRepository;
+            _unitOfWork = unitOfWork;
+        }
+
+        public async Task<PagedResponse<SaleResponse>> GetAllAsync(long companyId, SaleFilterRequest filter, CancellationToken ct = default)
+        {
+            var paged = await _saleRepository.GetAllAsync(companyId, filter, ct);
+            var items = paged.Items.Select(MapToResponse).ToList();
+
+            return new PagedResponse<SaleResponse>(
+                items, paged.Page, paged.PageSize, paged.TotalItems, paged.TotalPages);
+        }
+
+        public async Task<SaleResponse> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
+            MapToResponse(await FindAsync(id, companyId, ct));
+
+        public async Task<SaleResponse> CreateAsync(long companyId, CreateSaleRequest request, CancellationToken ct = default)
+        {
+            if (request.Items is null || request.Items.Count == 0)
+                throw new ArgumentException("La venta debe tener al menos un producto.");
+
+            if (request.Payments is null || request.Payments.Count == 0)
+                throw new ArgumentException("La venta debe tener al menos un pago.");
+
+            if (request.Items.Any(i => i.Quantity <= 0))
+                throw new ArgumentException("Las cantidades deben ser mayores a cero.");
+
+            // Si un producto viene en dos líneas, se suman antes de validar el stock
+            var lines = request.Items
+                .GroupBy(i => i.ProductId)
+                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+                .ToList();
+
+            var products = await _saleRepository.GetProductsForUpdateAsync(
+                companyId, lines.Select(l => l.ProductId).ToList(), ct);
+
+            if (products.Count != lines.Count)
+                throw new NotFoundException("Uno o más productos no fueron encontrados.");
+
+            var productsById = products.ToDictionary(p => p.Id);
+
+            foreach (var line in lines)
+            {
+                var product = productsById[line.ProductId];
+                var name = product.Name ?? product.Sku;
+
+                if (!product.IsActive)
+                    throw new ConflictException($"El producto '{name}' está inactivo.");
+
+                if (product.Price is null)
+                    throw new ConflictException($"El producto '{name}' no tiene precio de venta.");
+
+                if (product.Stock < line.Quantity)
+                    throw new ConflictException(
+                        $"Stock insuficiente para '{name}'. Disponible: {product.Stock}.");
+            }
+
+            // La venta se arma y valida completa antes de tocar la base de datos
+            var sale = Sale.Create(companyId, request.CustomerId, notes: request.Notes);
+
+            foreach (var line in lines)
+                sale.AddItem(line.ProductId, line.Quantity, productsById[line.ProductId].Price!.Value);
+
+            if (request.Discount > 0)
+                sale.ApplyDiscount(request.Discount);
+
+            foreach (var payment in request.Payments)
+                sale.AddPayment(payment.Method, payment.Amount, payment.Reference);
+
+            sale.Complete();
+
+            var series = SaleDocument.SeriesFor(request.DocumentType);
+            var correlative = await _saleRepository.GetLastCorrelativeAsync(companyId, series, ct) + 1;
+
+            sale.IssueDocument(request.DocumentType, correlative, request.CustomerDocumentNumber);
+
+            // Paso 1: guarda venta + comprobante (EF lo hace en una sola operación atómica)
+            // y asigna el Id de la venta, que necesita el movimiento de stock.
+            _saleRepository.Add(sale);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            // Paso 2: descuenta stock y registra los movimientos (otra operación atómica).
+            foreach (var line in lines)
+            {
+                var movement = productsById[line.ProductId]
+                    .RemoveStock(line.Quantity, StockMovementType.Sale, sale.Id);
+
+                _saleRepository.AddStockMovement(movement);
+            }
+
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return MapToResponse(await FindAsync(sale.Id, companyId, ct));
+        }
+        public async Task<SaleResponse> CancelAsync(
+    long id, long companyId, CancelSaleRequest request, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                throw new ArgumentException("El motivo de la anulación es obligatorio.");
+
+            var sale = await FindAsync(id, companyId, ct);
+
+            if (sale.Status == SaleStatus.Cancelled)
+                throw new ConflictException("La venta ya se encuentra anulada.");
+
+            if (sale.Status != SaleStatus.Completed)
+                throw new ConflictException("Solo se pueden anular ventas completadas.");
+
+            // Productos con tracking para devolver el stock
+            var products = await _saleRepository.GetProductsForUpdateAsync(
+                companyId, sale.Items.Select(i => i.ProductId).Distinct().ToList(), ct);
+            var productsById = products.ToDictionary(p => p.Id);
+
+            // 1. Boleta/factura vigente: se anula con una nota de crédito por el saldo pendiente
+            var document = sale.Documents.FirstOrDefault(d =>
+                !d.IsNote && d.Status == SaleDocumentStatus.Issued &&
+                d.Type is SaleDocumentType.Boleta or SaleDocumentType.Factura);
+
+            if (document is not null)
+            {
+                var credited = sale.Documents
+                    .Where(d => d.Type == SaleDocumentType.NotaCredito
+                             && d.ReferenceDocumentId == document.Id
+                             && d.Status == SaleDocumentStatus.Issued)
+                    .Sum(d => d.Total);
+
+                var remaining = document.Total - credited;
+
+                if (remaining > 0)
+                {
+                    var series = SaleDocument.SeriesFor(SaleDocumentType.NotaCredito, document.Type);
+                    var correlative = await _saleRepository.GetLastCorrelativeAsync(companyId, series, ct) + 1;
+
+                    sale.IssueNote(SaleDocumentType.NotaCredito, document, correlative, remaining, request.Reason);
+                }
+            }
+
+            // 2. Anula la venta (el dominio verifica que no quede boleta/factura vigente)
+            sale.Cancel();
+
+            // 3. Devuelve el stock de cada línea
+            foreach (var item in sale.Items)
+            {
+                var movement = productsById[item.ProductId]
+                    .AddStock(item.Quantity, StockMovementType.SaleCancellation, sale.Id);
+
+                _saleRepository.AddStockMovement(movement);
+            }
+
+            // Un solo SaveChanges: nota de crédito, estado de la venta y stock en una operación atómica
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return MapToResponse(await FindAsync(sale.Id, companyId, ct));
+        }
+
+        private async Task<Sale> FindAsync(long id, long companyId, CancellationToken ct) =>
+            await _saleRepository.GetByIdAsync(id, companyId, ct)
+                ?? throw new NotFoundException($"La venta con ID {id} no fue encontrada.");
+
+        private static SaleResponse MapToResponse(Sale s) =>
+            new(s.Id, s.CustomerId, s.ParentSaleId, s.SoldAt,
+                s.Subtotal, s.Discount, s.Total, s.AmountPaid, s.ChangeGiven,
+                s.Notes, s.Status.ToString(), s.CreatedAt,
+                s.Items.Select(i => new SaleItemResponse(
+                    i.ProductId, i.Product.Sku, i.Product.Name, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
+                s.Payments.Select(p => new SalePaymentResponse(
+                    p.Method.ToString(), p.Amount, p.Reference)).ToList(),
+                s.Documents.Select(d => new SaleDocumentResponse(
+                    d.Id, d.Type.ToString(), d.DocumentNumber, d.CustomerDocumentNumber,
+                    d.IssuedAt, d.TaxableBase, d.Igv, d.Total,
+                    d.Status.ToString(), d.ReferenceDocumentId, d.Reason)).ToList());
+    }
+}

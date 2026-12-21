@@ -13,7 +13,6 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
                 .IsRequired();
 
             builder.Property(c => c.Currency)
-                .HasConversion<string>()
                 .HasMaxLength(10)
                 .IsRequired();
 
@@ -28,12 +27,10 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
                 .HasMaxLength(6);
 
             builder.Property(c => c.TaxRegime)
-                .HasConversion<string>()
                 .HasMaxLength(20)
                 .IsRequired();
 
             builder.Property(c => c.FiscalStatus)
-                .HasConversion<string>()
                 .HasMaxLength(20)
                 .IsRequired();
 

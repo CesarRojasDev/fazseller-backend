@@ -1,4 +1,5 @@
 ﻿using FazSeller.Application.DTOs;
+using FazSeller.Application.Interfaces;
 using FazSeller.Application.UseCases.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,10 +12,19 @@ namespace FazSeller.Api.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthUseCases _authUseCases;
+        private readonly ICurrentUserService _currentUser;
 
-        public AuthController(IAuthUseCases authUseCases)
+        public AuthController(IAuthUseCases authUseCases, ICurrentUserService currentUser)
         {
             _authUseCases = authUseCases;
+            _currentUser = currentUser;
+        }
+
+        [HttpGet("me")]
+        public async Task<IActionResult> Me(CancellationToken ct)
+        {
+            var result = await _authUseCases.GetMeAsync(_currentUser.UserId, ct);
+            return Ok(result);
         }
 
         [HttpPost("register")]
