@@ -13,15 +13,19 @@ namespace FazSeller.Domain.Entities
         public static Supplier Create(long companyId, string name, string? documentNumber = null)
         {
             if (companyId <= 0) throw new ArgumentException("El CompanyId es inválido.");
+
+            var supplier = new Supplier { CompanyId = companyId, CreatedAt = DateTime.UtcNow };
+            supplier.Update(name, documentNumber);
+            return supplier;
+        }
+
+        public void Update(string name, string? documentNumber)
+        {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("El nombre es obligatorio.");
 
-            return new Supplier
-            {
-                CompanyId = companyId,
-                Name = name.Trim(),
-                DocumentNumber = documentNumber?.Trim(),
-                CreatedAt = DateTime.UtcNow
-            };
+            Name = name.Trim();
+            DocumentNumber = string.IsNullOrWhiteSpace(documentNumber) ? null : documentNumber.Trim();
+            UpdatedAt = DateTime.UtcNow;
         }
     }
 }
