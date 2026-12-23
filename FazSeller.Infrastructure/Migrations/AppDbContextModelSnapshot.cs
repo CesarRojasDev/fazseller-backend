@@ -1237,7 +1237,8 @@ namespace FazSeller.Infrastructure.Migrations
 
                     b.HasIndex("CompanyId")
                         .IsUnique()
-                        .HasDatabaseName("ix_subscriptions_company_id");
+                        .HasDatabaseName("ix_subscriptions_company_id")
+                        .HasFilter("status = 'Active'");
 
                     b.HasIndex("PlanId")
                         .HasDatabaseName("ix_subscriptions_plan_id");
@@ -1568,8 +1569,8 @@ namespace FazSeller.Infrastructure.Migrations
             modelBuilder.Entity("FazSeller.Domain.Entities.Subscription", b =>
                 {
                     b.HasOne("FazSeller.Domain.Entities.Company", "Company")
-                        .WithOne("Subscription")
-                        .HasForeignKey("FazSeller.Domain.Entities.Subscription", "CompanyId")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_subscriptions_companies_company_id");
@@ -1600,7 +1601,7 @@ namespace FazSeller.Infrastructure.Migrations
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Company", b =>
                 {
-                    b.Navigation("Subscription");
+                    b.Navigation("Subscriptions");
 
                     b.Navigation("Users");
                 });

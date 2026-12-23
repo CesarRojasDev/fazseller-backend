@@ -69,5 +69,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public void Add(Product product) => _db.Products.Add(product);
         public void Update(Product product) => _db.Products.Update(product);
+
+        public void AddStockMovement(StockMovement movement) => _db.Set<StockMovement>().Add(movement);
     }
 }

@@ -1,8 +1,8 @@
-﻿
-using FazSeller.Application.DTOs;
+﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.IRepository;
 using FazSeller.Domain.Entities;
+using FazSeller.Domain.Enums;
 
 namespace FazSeller.Application.UseCases.Products
 {
@@ -66,10 +66,30 @@ namespace FazSeller.Application.UseCases.Products
             if (skuExists)
                 throw new ConflictException($"Ya existe un producto con el SKU '{sku}' en esta empresa.");
 
-            var product = Product.Create(companyId, sku, request.Name);
+            if (request.Stock < 0)
+                throw new ArgumentException("El stock no puede ser negativo.");
+
+            var product = Product.Create(
+                companyId,
+                sku,
+                request.Name,
+                request.Description,
+                request.Price,
+                request.Cost,
+                request.ImageUrl);
+
+            if (!request.IsActive)
+                product.Deactivate();
 
             _productRepository.Add(product);
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);   // aquí se asigna product.Id
+
+            if (request.Stock > 0)
+            {
+                var movement = product.AddStock(request.Stock, StockMovementType.InitialStock, product.Id);
+                _productRepository.AddStockMovement(movement);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
 
             return MapToResponse(product);
         }

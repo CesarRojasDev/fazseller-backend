@@ -3,6 +3,8 @@ using FazSeller.Domain.Enums;
 
 namespace FazSeller.Application.DTOs
 {
+    public record ChangeRoleRequest(UserRole Role);
+    public record UpdateUserRequest(string FirstName, string LastName, bool IsActive);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public record UserResponse(
     long Id,

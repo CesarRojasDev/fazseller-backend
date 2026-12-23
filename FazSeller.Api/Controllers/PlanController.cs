@@ -19,11 +19,11 @@ namespace FazSeller.Api.Controllers
 
         // ---------- Any authenticated user ----------
 
+        // Agrega [AllowAnonymous] si tendrás una página pública de precios
         [HttpGet("active")]
         public async Task<IActionResult> GetAllActive(CancellationToken ct)
         {
             var plans = await _planUseCases.GetAllActiveAsync(ct);
-
             return Ok(plans);
         }
 
@@ -31,7 +31,6 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> GetById(long id, CancellationToken ct)
         {
             var plan = await _planUseCases.GetByIdAsync(id, ct);
-
             return Ok(plan);
         }
 
@@ -39,7 +38,6 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> GetByCode([FromQuery] string code, CancellationToken ct)
         {
             var plan = await _planUseCases.GetByCodeAsync(code, ct);
-
             return Ok(plan);
         }
 
@@ -50,7 +48,6 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> GetAll(CancellationToken ct)
         {
             var plans = await _planUseCases.GetAllAsync(ct);
-
             return Ok(plans);
         }
 
@@ -59,11 +56,7 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> Create([FromBody] CreatePlanRequest request, CancellationToken ct)
         {
             var plan = await _planUseCases.CreateAsync(request, ct);
-
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = plan.Id },
-                plan);
+            return CreatedAtAction(nameof(GetById), new { id = plan.Id }, plan);
         }
 
         [HttpPut("{id:long}")]
@@ -71,7 +64,6 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> Update(long id, [FromBody] UpdatePlanRequest request, CancellationToken ct)
         {
             var plan = await _planUseCases.UpdateAsync(id, request, ct);
-
             return Ok(plan);
         }
 
@@ -80,7 +72,6 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> Deactivate(long id, CancellationToken ct)
         {
             await _planUseCases.DeactivateAsync(id, ct);
-
             return NoContent();
         }
 
@@ -89,8 +80,7 @@ namespace FazSeller.Api.Controllers
         public async Task<IActionResult> Activate(long id, CancellationToken ct)
         {
             await _planUseCases.ActivateAsync(id, ct);
-
-            return Ok();
+            return NoContent();
         }
     }
 }

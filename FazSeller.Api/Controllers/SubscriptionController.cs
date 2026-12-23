@@ -20,11 +20,21 @@ namespace FazSeller.Api.Controllers
             _currentUser = currentUser;
         }
 
-        [HttpGet]
-        public async Task<IActionResult> GetAll(CancellationToken ct)
+        // ───────────── CLIENTE (solo su empresa) ─────────────
+
+        [HttpGet("me/history")]
+        public async Task<IActionResult> GetMyHistory(CancellationToken ct) =>
+            Ok(await _subscriptionUseCases.GetByCompanyAsync(_currentUser.CompanyId, ct));
+
+        [HttpGet("usage")]
+        public async Task<IActionResult> GetUsage(CancellationToken ct) =>
+            Ok(await _subscriptionUseCases.GetUsageAsync(_currentUser.CompanyId, ct));
+
+        [HttpGet("me/active")]
+        public async Task<IActionResult> GetMyActive(CancellationToken ct)
         {
-            var subscriptions = await _subscriptionUseCases.GetAllAsync(ct);
-            return Ok(subscriptions);
+            var subscription = await _subscriptionUseCases.GetActiveByCompanyAsync(_currentUser.CompanyId, ct);
+            return subscription is null ? NotFound() : Ok(subscription);
         }
 
         [HttpGet("{id:long}")]
@@ -34,27 +44,7 @@ namespace FazSeller.Api.Controllers
             return Ok(subscription);
         }
 
-        [HttpGet("by-company/{companyId:long}/active")]
-        public async Task<IActionResult> GetActiveByCompany(long companyId, CancellationToken ct)
-        {
-            var subscription = await _subscriptionUseCases.GetActiveByCompanyAsync(companyId, ct);
-            return subscription is null ? NotFound() : Ok(subscription);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateSubscriptionRequest request, CancellationToken ct)
-        {
-            var subscription = await _subscriptionUseCases.CreateAsync(_currentUser.CompanyId, request, ct);
-            return CreatedAtAction(nameof(GetById), new { id = subscription.Id }, subscription);
-        }
-
-        [HttpPatch("{id:long}/change-plan")]
-        public async Task<IActionResult> ChangePlan(long id, [FromBody] ChangeSubscriptionPlanRequest request, CancellationToken ct)
-        {
-            var subscription = await _subscriptionUseCases.ChangePlanAsync(id, _currentUser.CompanyId, request, ct);
-            return Ok(subscription);
-        }
-
+        [Authorize(Roles = "Owner")]
         [HttpPatch("{id:long}/cancel")]
         public async Task<IActionResult> Cancel(long id, CancellationToken ct)
         {
@@ -62,10 +52,64 @@ namespace FazSeller.Api.Controllers
             return NoContent();
         }
 
-        [HttpPatch("{id:long}/activate")]
-        public async Task<IActionResult> Activate(long id, CancellationToken ct)
+        // ───────────── SOLO DESARROLLO ─────────────
+
+        [Authorize(Roles = "Owner")]
+        [HttpPost("me/test-plan")]
+        public async Task<IActionResult> TestPlan([FromBody] ChangeSubscriptionPlanRequest request,
+            [FromServices] IWebHostEnvironment env, CancellationToken ct)
         {
-            await _subscriptionUseCases.ActivateAsync(id, _currentUser.CompanyId, ct);
+            if (!env.IsDevelopment()) return NotFound();
+
+            var companyId = _currentUser.CompanyId;
+            var active = await _subscriptionUseCases.GetActiveByCompanyAsync(companyId, ct);
+
+            var result = active is null
+                ? await _subscriptionUseCases.CreateAsync(companyId, new CreateSubscriptionRequest(request.PlanId, request.BillingCycle), ct)
+                : await _subscriptionUseCases.ChangePlanAsync(active.Id, companyId, request, ct);
+
+            return Ok(result);
+        }
+
+        // ───────────── ADMIN DE LA PLATAFORMA ─────────────
+
+        [Authorize(Roles = "PlatformAdmin")]
+        [HttpGet]
+        public async Task<IActionResult> GetAll(CancellationToken ct)
+        {
+            var subscriptions = await _subscriptionUseCases.GetAllAsync(ct);
+            return Ok(subscriptions);
+        }
+
+        [Authorize(Roles = "PlatformAdmin")]
+        [HttpGet("by-company/{companyId:long}/active")]
+        public async Task<IActionResult> GetActiveByCompany(long companyId, CancellationToken ct)
+        {
+            var subscription = await _subscriptionUseCases.GetActiveByCompanyAsync(companyId, ct);
+            return subscription is null ? NotFound() : Ok(subscription);
+        }
+
+        [Authorize(Roles = "PlatformAdmin")]
+        [HttpPost]
+        public async Task<IActionResult> Create([FromQuery] long companyId, [FromBody] CreateSubscriptionRequest request, CancellationToken ct)
+        {
+            var subscription = await _subscriptionUseCases.CreateAsync(companyId, request, ct);
+            return Ok(subscription);
+        }
+
+        [Authorize(Roles = "PlatformAdmin")]
+        [HttpPatch("{id:long}/change-plan")]
+        public async Task<IActionResult> ChangePlan(long id, [FromQuery] long companyId, [FromBody] ChangeSubscriptionPlanRequest request, CancellationToken ct)
+        {
+            var subscription = await _subscriptionUseCases.ChangePlanAsync(id, companyId, request, ct);
+            return Ok(subscription);
+        }
+
+        [Authorize(Roles = "PlatformAdmin")]
+        [HttpPatch("{id:long}/activate")]
+        public async Task<IActionResult> Activate(long id, [FromQuery] long companyId, CancellationToken ct)
+        {
+            await _subscriptionUseCases.ActivateAsync(id, companyId, ct);
             return NoContent();
         }
     }

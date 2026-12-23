@@ -33,7 +33,7 @@ namespace FazSeller.Domain.Entities
             !string.IsNullOrWhiteSpace(FiscalAddress);
 
         public ICollection<User> Users { get; private set; } = new List<User>();
-        public Subscription? Subscription { get; private set; }
+        public ICollection<Subscription> Subscriptions { get; private set; } = new List<Subscription>();
 
         private Company() { }
 
@@ -136,10 +136,10 @@ namespace FazSeller.Domain.Entities
 
         public void StartSubscription(Plan plan)
         {
-            if (Subscription is not null)
-                throw new InvalidOperationException("La empresa ya tiene una suscripción.");
+            if (Subscriptions.Any(s => s.Status == SubscriptionStatus.Active))
+                throw new InvalidOperationException("La empresa ya tiene una suscripción activa.");
 
-            Subscription = Subscription.Create(this, plan);
+            Subscriptions.Add(Subscription.Create(this, plan));
             UpdatedAt = DateTime.UtcNow;
         }
 

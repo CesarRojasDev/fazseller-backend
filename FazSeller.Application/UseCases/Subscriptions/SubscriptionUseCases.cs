@@ -11,16 +11,40 @@ namespace FazSeller.Application.UseCases.Subscriptions
     {
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IPlanRepository _planRepository;
+        private readonly IProductRepository _productRepository;
         private readonly IUnitOfWork _unitOfWork;
 
         public SubscriptionUseCases(
             ISubscriptionRepository subscriptionRepository,
             IPlanRepository planRepository,
+            IProductRepository productRepository,
             IUnitOfWork unitOfWork)
         {
             _subscriptionRepository = subscriptionRepository;
             _planRepository = planRepository;
+            _productRepository = productRepository;
             _unitOfWork = unitOfWork;
+        }
+
+        public async Task<IReadOnlyList<SubscriptionResponse>> GetByCompanyAsync(long companyId, CancellationToken ct = default)
+        {
+            var subscriptions = await _subscriptionRepository.GetByCompanyIdAsync(companyId, ct);
+            return subscriptions.OrderByDescending(s => s.StartDate).Select(MapToResponse).ToList();
+        }
+
+        public async Task<SubscriptionUsageResponse> GetUsageAsync(long companyId, CancellationToken ct = default)
+        {
+            var subscription = await _subscriptionRepository.GetActiveByCompanyIdAsync(companyId, ct)
+                ?? throw new NotFoundException("No tienes una suscripción activa.");
+
+            var used = await _productRepository.CountByCompanyIdAsync(companyId, ct);
+
+            return new SubscriptionUsageResponse(
+                subscription.Plan.Code,
+                subscription.Plan.Name,
+                used,
+                subscription.Plan.MaxProducts,
+                subscription.CurrentPeriodEnd);
         }
 
         public async Task<IReadOnlyList<SubscriptionResponse>> GetAllAsync(CancellationToken ct = default)
@@ -73,9 +97,16 @@ namespace FazSeller.Application.UseCases.Subscriptions
         {
             var subscription = await GetSubscriptionOrThrowAsync(id, companyId, ct);
 
-            subscription.Cancel();
+            var free = await _planRepository.GetByCodeAsync("FREE", ct)
+                ?? throw new NotFoundException("No existe el plan Free.");
 
+            if (subscription.Plan.Id == free.Id)
+                throw new ConflictException("Ya estás en el plan Free.");
+
+            subscription.Cancel();
             _subscriptionRepository.Update(subscription);
+            _subscriptionRepository.Add(Subscription.Create(companyId, free, subscription.BillingCycle));
+
             await _unitOfWork.SaveChangesAsync(ct);
         }
 

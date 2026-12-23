@@ -14,5 +14,6 @@ namespace FazSeller.Application.IRepository
         Task<int> CountByCompanyIdAsync(long companyId, CancellationToken ct = default);
         void Add(Product product);
         void Update(Product product);
+        void AddStockMovement(StockMovement movement);
     }
 }

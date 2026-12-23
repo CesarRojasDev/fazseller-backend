@@ -26,6 +26,18 @@ namespace FazSeller.Domain.Entities
             Role = role;
         }
 
+        public void ChangeRole(UserRole role)
+        {
+            if (!Enum.IsDefined(role) || role is UserRole.Owner or UserRole.PlatformAdmin)
+                throw new ArgumentException("Ese rol no se puede asignar.");
+
+            if (Role is UserRole.Owner or UserRole.PlatformAdmin)
+                throw new InvalidOperationException("El rol de este usuario no se puede cambiar.");
+
+            Role = role;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         /// <summary>
         /// Registration: creates the Owner together with a company that has not been saved yet.
         /// EF fills in CompanyId on SaveChanges.

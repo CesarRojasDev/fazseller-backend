@@ -29,15 +29,21 @@ namespace FazSeller.Domain.Entities
             CreatedAt = DateTime.UtcNow;
         }
 
-        public static Product Create(long companyId, string sku, string? name = null, string? description = null)
+        public static Product Create(long companyId, string sku, string? name = null,
+          string? description = null, decimal? price = null, decimal? cost = null,
+          string? imageUrl = null)
         {
-            if (companyId <= 0)
-                throw new ArgumentException("El CompanyId es inválido.");
+            if (companyId <= 0) throw new ArgumentException("El CompanyId es inválido.");
+            if (string.IsNullOrWhiteSpace(sku)) throw new ArgumentException("El SKU es obligatorio.");
+            if (price < 0) throw new ArgumentException("El precio es inválido.");
+            if (cost < 0) throw new ArgumentException("El costo es inválido.");
 
-            if (string.IsNullOrWhiteSpace(sku))
-                throw new ArgumentException("El SKU es obligatorio.");
-
-            return new Product(companyId, sku.Trim(), name?.Trim(), description?.Trim());
+            return new Product(companyId, sku.Trim(), name?.Trim(), description?.Trim())
+            {
+                Price = price,
+                Cost = cost,
+                ImageUrl = imageUrl?.Trim()
+            };
         }
 
         public void ChangePrice(decimal price)

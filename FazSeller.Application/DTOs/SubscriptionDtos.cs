@@ -2,6 +2,13 @@
 
 namespace FazSeller.Application.DTOs
 {
+    public record SubscriptionUsageResponse(
+    string PlanCode,
+    string PlanName,
+    int ProductsUsed,
+    int ProductLimit,
+    DateTime? CurrentPeriodEnd);
+
     public record CreateSubscriptionRequest(
         long PlanId,
         BillingCycle BillingCycle = BillingCycle.Monthly);
