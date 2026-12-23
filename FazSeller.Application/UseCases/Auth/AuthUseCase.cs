@@ -16,9 +16,8 @@ namespace FazSeller.Application.UseCases.Auth
         private readonly IPlanRepository _planRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IJwtTokenService _jwtTokenService;
-        private readonly IUnitOfWork _unitOfWork;
-
         private readonly ISubscriptionRepository _subscriptionRepository;
+        private readonly IUnitOfWork _unitOfWork;
 
         public AuthUseCase(
             IUserRepository userRepository,
@@ -40,13 +39,14 @@ namespace FazSeller.Application.UseCases.Auth
 
         public async Task<MeResponse> GetMeAsync(long userId, CancellationToken ct = default)
         {
-            var user = await _userRepository.GetByIdAsync(userId, ct)
-                ?? throw new InvalidCredentialsException();
+            var user = await _userRepository.GetByIdAsync(userId, ct);
+            if (user is null || !user.IsActive)
+                throw new InvalidCredentialsException();
 
-            var company = await _companyRepository.GetByIdAsync(user.CompanyId, ct)
-                ?? throw new InvalidCredentialsException();
+            var company = await _companyRepository.GetByIdAsync(user.CompanyId, ct);
+            if (company is null || !company.IsActive)
+                throw new InvalidCredentialsException();
 
-            // Ajusta al método real de tu ISubscriptionRepository
             var subscription = await _subscriptionRepository.GetActiveByCompanyIdAsync(company.Id, ct);
             var plan = subscription?.Plan;
 
@@ -58,11 +58,14 @@ namespace FazSeller.Application.UseCases.Auth
 
         public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
         {
+            if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName))
+                throw new ValidationException("El nombre y el apellido son obligatorios.");
+
             if (string.IsNullOrWhiteSpace(request.Email))
-                throw new ArgumentException("El correo electrónico es obligatorio.");
+                throw new ValidationException("El correo electrónico es obligatorio.");
 
             if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < MinPasswordLength)
-                throw new ArgumentException($"La contraseña debe tener al menos {MinPasswordLength} caracteres.");
+                throw new ValidationException($"La contraseña debe tener al menos {MinPasswordLength} caracteres.");
 
             var email = User.NormalizeEmail(request.Email);
 
@@ -99,7 +102,7 @@ namespace FazSeller.Application.UseCases.Auth
 
         public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
         {
-            if (string.IsNullOrWhiteSpace(request.Email))
+            if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
                 throw new InvalidCredentialsException();
 
             var user = await _userRepository.GetByEmailAsync(User.NormalizeEmail(request.Email));

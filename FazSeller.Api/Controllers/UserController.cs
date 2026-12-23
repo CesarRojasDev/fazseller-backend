@@ -21,15 +21,7 @@ namespace FazSeller.Api.Controllers
         }
 
         // ---------- Any authenticated user ----------
-        [HttpPatch("{id:long}/role")]
-        [Authorize(Roles = "Owner,PlatformAdmin")]
-        public async Task<IActionResult> ChangeRole(long id, [FromBody] ChangeRoleRequest request, CancellationToken ct)
-        {
-            var user = await _userUseCases.ChangeRoleAsync(id, CompanyScope, request, ct);
-
-            return Ok(user);
-        }
-
+        [Authorize]
         [HttpPut("me")]
         public async Task<IActionResult> UpdateMine([FromBody] UpdateUserRequest request, CancellationToken ct)
         {
@@ -48,6 +40,25 @@ namespace FazSeller.Api.Controllers
         }
 
         // ---------- Company Owner / Admin ----------
+
+        // NUEVO: solo el Owner crea trabajadores, siempre en su empresa
+        [HttpPost]
+        [Authorize(Roles = "Owner")]
+        public async Task<IActionResult> Create([FromBody] CreateUserRequest request, CancellationToken ct)
+        {
+            var user = await _userUseCases.CreateAsync(_currentUser.CompanyId, request, ct);
+
+            return Ok(user);
+        }
+
+        [HttpPatch("{id:long}/role")]
+        [Authorize(Roles = "Owner,PlatformAdmin")]
+        public async Task<IActionResult> ChangeRole(long id, [FromBody] ChangeRoleRequest request, CancellationToken ct)
+        {
+            var user = await _userUseCases.ChangeRoleAsync(id, CompanyScope, request, ct);
+
+            return Ok(user);
+        }
 
         [HttpGet("my-company")]
         [Authorize(Roles = "Owner,Admin")]
