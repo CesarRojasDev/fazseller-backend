@@ -10,11 +10,16 @@ namespace FazSeller.Application.UseCases.Sales
     {
         private readonly ISaleRepository _saleRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IWarehouseRepository _warehouseRepository;
 
-        public SaleUseCases(ISaleRepository saleRepository, IUnitOfWork unitOfWork)
+        public SaleUseCases(
+            ISaleRepository saleRepository,
+            IUnitOfWork unitOfWork,
+            IWarehouseRepository warehouseRepository)
         {
             _saleRepository = saleRepository;
             _unitOfWork = unitOfWork;
+            _warehouseRepository = warehouseRepository;
         }
 
         public async Task<PagedResponse<SaleResponse>> GetAllAsync(long companyId, SaleFilterRequest filter, CancellationToken ct = default)
@@ -46,6 +51,10 @@ namespace FazSeller.Application.UseCases.Sales
                 .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
                 .ToList();
 
+            // Las ventas salen del almacén principal
+            var warehouse = await _warehouseRepository.GetDefaultAsync(companyId, ct)
+                ?? throw new ConflictException("La empresa no tiene un almacén principal.");
+
             var products = await _saleRepository.GetProductsForUpdateAsync(
                 companyId, lines.Select(l => l.ProductId).ToList(), ct);
 
@@ -65,13 +74,17 @@ namespace FazSeller.Application.UseCases.Sales
                 if (product.Price is null)
                     throw new ConflictException($"El producto '{name}' no tiene precio de venta.");
 
-                if (product.Stock < line.Quantity)
+                // Se valida el stock del almacén, no el total
+                var available = product.Stocks
+                    .FirstOrDefault(s => s.WarehouseId == warehouse.Id)?.Quantity ?? 0;
+
+                if (available < line.Quantity)
                     throw new ConflictException(
-                        $"Stock insuficiente para '{name}'. Disponible: {product.Stock}.");
+                        $"Stock insuficiente para '{name}' en {warehouse.Name}. Disponible: {available}.");
             }
 
             // La venta se arma y valida completa antes de tocar la base de datos
-            var sale = Sale.Create(companyId, request.CustomerId, notes: request.Notes);
+            var sale = Sale.Create(companyId, warehouse.Id, request.CustomerId, notes: request.Notes);
 
             foreach (var line in lines)
                 sale.AddItem(line.ProductId, line.Quantity, productsById[line.ProductId].Price!.Value);
@@ -98,7 +111,7 @@ namespace FazSeller.Application.UseCases.Sales
             foreach (var line in lines)
             {
                 var movement = productsById[line.ProductId]
-                    .RemoveStock(line.Quantity, StockMovementType.Sale, sale.Id);
+                    .RemoveStock(line.Quantity, StockMovementType.Sale, sale.Id, sale.WarehouseId);
 
                 _saleRepository.AddStockMovement(movement);
             }
@@ -157,7 +170,7 @@ namespace FazSeller.Application.UseCases.Sales
             foreach (var item in sale.Items)
             {
                 var movement = productsById[item.ProductId]
-                    .AddStock(item.Quantity, StockMovementType.SaleCancellation, sale.Id);
+                    .AddStock(item.Quantity, StockMovementType.SaleCancellation, sale.Id, sale.WarehouseId);
 
                 _saleRepository.AddStockMovement(movement);
             }

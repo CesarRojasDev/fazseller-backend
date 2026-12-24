@@ -66,6 +66,8 @@ namespace FazSeller.Application.UseCases.Purchases
                 && purchase.DocumentNumber is null)
                 throw new ArgumentException("El número de documento es obligatorio para recibir.");
 
+            if (purchase.Payments.Count == 0)
+                throw new ArgumentException("Registra al menos un pago para recibir la compra.");
             // 1er guardado: genera el Id que usan los movimientos de stock
             _purchaseRepository.Add(purchase);
             await _unitOfWork.SaveChangesAsync(ct);
@@ -99,6 +101,9 @@ namespace FazSeller.Application.UseCases.Purchases
 
             if (purchase.Status is not (PurchaseStatus.Draft or PurchaseStatus.Ordered))
                 throw new ConflictException("La compra ya fue recibida o anulada.");
+
+            if (purchase.Payments.Count == 0)
+                throw new ConflictException("Registra al menos un pago antes de recibir la compra.");
 
             var number = request?.DocumentNumber?.Trim().ToUpperInvariant();
 
@@ -214,7 +219,8 @@ namespace FazSeller.Application.UseCases.Purchases
             foreach (var item in purchase.Items)
             {
                 var movement = item.Product.ReceivePurchase(
-                    item.Quantity, purchase.GetInventoryUnitCost(item, hasTaxCredit: false), purchase.Id);
+                    item.Quantity, purchase.GetInventoryUnitCost(item, hasTaxCredit: false),
+                    purchase.Id, purchase.WarehouseId);
 
                 _purchaseRepository.AddStockMovement(movement);
             }

@@ -12,6 +12,7 @@ namespace FazSeller.Domain.Entities
         private readonly List<SaleDocument> _documents = new();
 
         public long CompanyId { get; private set; }
+        public long WarehouseId { get; private set; }      // de dónde sale la mercadería
         public long? CustomerId { get; private set; }       // null = Cliente general
         public long? ParentSaleId { get; private set; }     // venta original (cambios de producto)
         public long? CashSessionId { get; private set; }    // sesión de caja (módulo futuro)
@@ -30,16 +31,18 @@ namespace FazSeller.Domain.Entities
         private Sale() { }
 
         public static Sale Create(
-            long companyId, long? customerId, long? parentSaleId = null,
+            long companyId, long warehouseId, long? customerId, long? parentSaleId = null,
             string? notes = null, long? cashSessionId = null)
         {
             if (companyId <= 0) throw new ArgumentException("El CompanyId es inválido.");
+            if (warehouseId <= 0) throw new ArgumentException("El almacén es inválido.");
             if (customerId is <= 0) throw new ArgumentException("El cliente es inválido.");
             if (parentSaleId is <= 0) throw new ArgumentException("La venta de origen es inválida.");
 
             return new Sale
             {
                 CompanyId = companyId,
+                WarehouseId = warehouseId,
                 CustomerId = customerId,
                 ParentSaleId = parentSaleId,
                 CashSessionId = cashSessionId,

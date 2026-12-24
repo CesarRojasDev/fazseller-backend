@@ -23,19 +23,15 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
              && p.DocumentType == type && p.DocumentNumber == number
              && p.Status != PurchaseStatus.Cancelled, ct);
 
-        public Task<Purchase?> GetByIdAsync(
-            long id,
-            long companyId,
-            CancellationToken ct = default) =>
-            _db.Set<Purchase>()
-                .Include(p => p.Supplier)
-                .Include(p => p.Items)
-                    .ThenInclude(i => i.Product)
-                .Include(p => p.Payments)
-                .AsSplitQuery()
-                .FirstOrDefaultAsync(
-                    p => p.Id == id && p.CompanyId == companyId,
-                    ct);
+        public Task<Purchase?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
+           _db.Set<Purchase>()
+               .Include(p => p.Supplier)
+               .Include(p => p.Items)
+                   .ThenInclude(i => i.Product)
+                       .ThenInclude(p => p.Stocks) // <- lo que falta
+               .Include(p => p.Payments)
+               .AsSplitQuery()
+               .FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
 
         public async Task<PagedResponse<Purchase>> GetAllAsync(long companyId, PurchaseFilterRequest filter, CancellationToken ct = default)
         {

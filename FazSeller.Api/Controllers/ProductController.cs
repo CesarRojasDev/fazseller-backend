@@ -44,6 +44,13 @@ namespace FazSeller.Api.Controllers
             return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
         }
 
+        [HttpPut("{id:long}")]
+        public async Task<IActionResult> Update(long id, [FromBody] UpdateProductRequest request, CancellationToken ct)
+        {
+            var product = await _productUseCases.UpdateAsync(id, _currentUser.CompanyId, request, ct);
+            return Ok(product);
+        }
+
         [HttpPatch("{id:long}/rename")]
         public async Task<IActionResult> Rename(long id, [FromBody] RenameProductRequest request, CancellationToken ct)
         {

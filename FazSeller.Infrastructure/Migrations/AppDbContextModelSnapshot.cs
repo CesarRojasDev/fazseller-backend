@@ -699,6 +699,49 @@ namespace FazSeller.Infrastructure.Migrations
                     b.ToTable("product_platforms", (string)null);
                 });
 
+            modelBuilder.Entity("FazSeller.Domain.Entities.ProductStock", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("ProductId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("WarehouseId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_stocks");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_product_stocks_warehouse_id");
+
+                    b.HasIndex("ProductId", "WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_stocks_product_id_warehouse_id");
+
+                    b.ToTable("product_stocks", (string)null);
+                });
+
             modelBuilder.Entity("FazSeller.Domain.Entities.Purchase", b =>
                 {
                     b.Property<long>("Id")
@@ -1018,6 +1061,10 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<long>("WarehouseId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("warehouse_id");
+
                     b.HasKey("Id")
                         .HasName("pk_sales");
 
@@ -1275,6 +1322,10 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<long>("WarehouseId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("warehouse_id");
 
                     b.HasKey("Id")
                         .HasName("pk_stock_movements");
@@ -1654,6 +1705,23 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("FazSeller.Domain.Entities.ProductStock", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Product", null)
+                        .WithMany("Stocks")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_stocks_products_product_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_stocks_warehouses_warehouse_id");
+                });
+
             modelBuilder.Entity("FazSeller.Domain.Entities.Purchase", b =>
                 {
                     b.HasOne("FazSeller.Domain.Entities.Supplier", "Supplier")
@@ -1819,6 +1887,8 @@ namespace FazSeller.Infrastructure.Migrations
             modelBuilder.Entity("FazSeller.Domain.Entities.Product", b =>
                 {
                     b.Navigation("ProductPlatforms");
+
+                    b.Navigation("Stocks");
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Purchase", b =>

@@ -77,6 +77,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public Task<List<Product>> GetProductsForUpdateAsync(
             long companyId, IReadOnlyCollection<long> productIds, CancellationToken ct = default) =>
             _db.Products
+                .Include(p => p.Stocks) // stock por almacén
                 .Where(p => p.CompanyId == companyId && productIds.Contains(p.Id))
                 .ToListAsync(ct);
 

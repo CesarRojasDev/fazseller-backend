@@ -1,5 +1,4 @@
-﻿
-using FazSeller.Application.DTOs;
+﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.IRepository;
 using FazSeller.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +16,8 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public Task<Product?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
            _db.Products
+               .Include(p => p.Stocks)
+                   .ThenInclude(s => s.Warehouse)
                .FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
 
         public async Task<PagedResponse<Product>> GetAllAsync(long companyId, ProductFilterRequest filter, CancellationToken ct = default)
@@ -40,10 +41,12 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             var totalItems = await query.CountAsync(ct);
 
             var items = await query
-                .OrderBy(p => p.Name)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync(ct);
+             .Include(p => p.Stocks)
+                 .ThenInclude(s => s.Warehouse)
+             .OrderBy(p => p.Name)
+             .Skip((page - 1) * pageSize)
+             .Take(pageSize)
+             .ToListAsync(ct);
 
             var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
 
@@ -52,12 +55,15 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public async Task<IReadOnlyList<Product>> GetByCompanyIdAndSkusAsync(long companyId, IEnumerable<string> skus, CancellationToken ct = default) =>
             await _db.Products
+                 .Include(p => p.Stocks)
                  .Where(p => p.CompanyId == companyId && skus.Contains(p.Sku))
                  .ToListAsync(ct);
 
         public async Task<IReadOnlyList<Product>> GetByCompanyIdAsync(long companyId, CancellationToken ct = default) =>
             await _db.Products
                 .AsNoTracking()
+                .Include(p => p.Stocks)
+                    .ThenInclude(s => s.Warehouse)
                 .Where(p => p.CompanyId == companyId)
                 .ToListAsync(ct);
 
