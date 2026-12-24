@@ -25,6 +25,8 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<SaleItem> SaleItems => Set<SaleItem>();
         public DbSet<SalePayment> SalePayments => Set<SalePayment>();
         public DbSet<SaleDocument> SaleDocuments => Set<SaleDocument>();
+        public DbSet<PurchasePayment> PurchasePayments => Set<PurchasePayment>();
+        public DbSet<Warehouse> Warehouses => Set<Warehouse>();
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

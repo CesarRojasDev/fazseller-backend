@@ -20,6 +20,13 @@ namespace FazSeller.Api.Controllers
             _user = user;
         }
 
+        [HttpPatch("{id:long}/active")]
+        public async Task<IActionResult> SetActive(long id, [FromBody] bool isActive, CancellationToken ct)
+        {
+            await _useCases.SetActiveAsync(id, _user.CompanyId, isActive, ct);
+            return NoContent();
+        }
+
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken ct) =>
             Ok(await _useCases.GetAllAsync(_user.CompanyId, ct));

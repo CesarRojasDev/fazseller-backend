@@ -14,7 +14,7 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
             // Evita compras duplicadas; solo aplica cuando hay número de documento
             builder.HasIndex(p => new { p.CompanyId, p.SupplierId, p.DocumentType, p.DocumentNumber })
                 .IsUnique()
-                .HasFilter("document_number IS NOT NULL");
+                .HasFilter("document_number IS NOT NULL AND status <> 'Cancelled'");
         }
     }
 }

@@ -16,6 +16,7 @@ using FazSeller.Application.UseCases.Sales;
 using FazSeller.Application.UseCases.Subscriptions;
 using FazSeller.Application.UseCases.Supplies;
 using FazSeller.Application.UseCases.Users;
+using FazSeller.Application.UseCases.Warehouses;
 using FazSeller.Infrastructure.Imports.ProductPlatforms;
 using FazSeller.Infrastructure.Imports.Products;
 using FazSeller.Infrastructure.Persistence;
@@ -103,6 +104,7 @@ builder.Services.AddScoped<IExcelProductPlatformImportReader, ExcelProductPlatfo
 builder.Services.AddScoped<IPurchaseRepository, PurchaseRepository>();
 builder.Services.AddScoped<ISaleRepository, SaleRepository>();
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
+builder.Services.AddScoped<IWarehouseRepository, WarehouseRepository>();
 
 // ============================================================
 // SERVICIOS DE SEGURIDAD (Hash + JWT)
@@ -129,6 +131,7 @@ builder.Services.AddScoped<IUserUseCases, UserUseCases>();
 builder.Services.AddScoped<IPurchaseUseCases, PurchaseUseCases>();
 builder.Services.AddScoped<ISaleUseCases, SaleUseCases>();
 builder.Services.AddScoped<ISupplierUseCases, SupplierUseCases>();
+builder.Services.AddScoped<IWarehouseUseCases, WarehouseUseCases>();
 
 // ============================================================
 // MANEJO GLOBAL DE EXCEPCIONES

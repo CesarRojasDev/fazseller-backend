@@ -8,6 +8,7 @@ namespace FazSeller.Application.UseCases.Supplies
         Task<SupplierResponse> GetByIdAsync(long id, long companyId, CancellationToken ct);
         Task<SupplierResponse> CreateAsync(long companyId, SupplierRequest request, CancellationToken ct);
         Task<SupplierResponse> UpdateAsync(long id, long companyId, SupplierRequest request, CancellationToken ct);
+        Task SetActiveAsync(long id, long companyId, bool isActive, CancellationToken ct);
         Task DeleteAsync(long id, long companyId, CancellationToken ct);
     }
 }
