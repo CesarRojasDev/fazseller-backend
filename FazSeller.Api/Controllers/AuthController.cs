@@ -8,7 +8,6 @@ namespace FazSeller.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [AllowAnonymous]
     public class AuthController : ControllerBase
     {
         private readonly IAuthUseCases _authUseCases;
@@ -20,6 +19,7 @@ namespace FazSeller.Api.Controllers
             _currentUser = currentUser;
         }
 
+        [Authorize]
         [HttpGet("me")]
         public async Task<IActionResult> Me(CancellationToken ct)
         {
@@ -27,6 +27,7 @@ namespace FazSeller.Api.Controllers
             return Ok(result);
         }
 
+        [AllowAnonymous]
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken ct)
         {
@@ -34,6 +35,7 @@ namespace FazSeller.Api.Controllers
             return Ok(result);
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
         {
