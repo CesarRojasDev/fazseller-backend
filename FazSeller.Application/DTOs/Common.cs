@@ -8,6 +8,7 @@
         string? Sku = null,
         string? Name = null,
         bool? IsActive = null,
+        long? CategoryId = null,
         int Page = 1,
         int PageSize = 50)
     {

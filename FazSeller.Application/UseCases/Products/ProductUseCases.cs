@@ -1,6 +1,7 @@
 ﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.Skus;
 using FazSeller.Domain.Entities;
 using FazSeller.Domain.Enums;
 
@@ -12,17 +13,23 @@ namespace FazSeller.Application.UseCases.Products
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IWarehouseRepository _warehouseRepository;
+        private readonly ICategoryRepository _categoryRepository;
+        private readonly ISkuGenerator _skuGenerator;
 
         public ProductUseCases(
             IProductRepository productRepository,
             ISubscriptionRepository subscriptionRepository,
             IUnitOfWork unitOfWork,
-            IWarehouseRepository warehouseRepository)
+            IWarehouseRepository warehouseRepository,
+            ICategoryRepository categoryRepository,
+            ISkuGenerator skuGenerator)
         {
             _productRepository = productRepository;
             _subscriptionRepository = subscriptionRepository;
             _unitOfWork = unitOfWork;
             _warehouseRepository = warehouseRepository;
+            _categoryRepository = categoryRepository;
+            _skuGenerator = skuGenerator;
         }
 
         public async Task<PagedResponse<ProductResponse>> GetAllAsync(long companyId, ProductFilterRequest filter, CancellationToken ct = default)
@@ -61,12 +68,14 @@ namespace FazSeller.Application.UseCases.Products
                     $"Alcanzaste el límite de {subscription.Plan.MaxProducts} producto(s) permitidos por tu plan '{subscription.Plan.Name}'. " +
                     "Actualiza tu plan para agregar más.");
 
-            var sku = request.Sku?.Trim();
-            if (string.IsNullOrWhiteSpace(sku))
-                throw new ArgumentException("El SKU es obligatorio.");
+            if (request.CategoryId is not { } categoryId)
+                throw new ValidationException("La categoría es obligatoria.");
 
-            var skuExists = await _productRepository.ExistsBySkuAsync(companyId, sku, ct);
-            if (skuExists)
+            var category = await FindActiveCategoryAsync(categoryId, companyId, ct);
+
+            // Si el usuario escribe un SKU se respeta; si va vacío se genera al guardar
+            var sku = request.Sku?.Trim();
+            if (!string.IsNullOrEmpty(sku) && await _productRepository.ExistsBySkuAsync(companyId, sku, ct))
                 throw new ConflictException($"Ya existe un producto con el SKU '{sku}' en esta empresa.");
 
             if (request.Stock < 0)
@@ -84,21 +93,30 @@ namespace FazSeller.Application.UseCases.Products
                     throw new NotFoundException("No se encontró un almacén activo para el stock inicial.");
             }
 
-            var product = Product.Create(
-                companyId,
-                sku,
-                request.Name,
-                request.Description,
-                request.Price,
-                request.Cost,
-                request.ImageUrl);
+            Product product = null!;
 
-            if (!request.IsActive)
-                product.Deactivate();
-
-            // Producto y stock inicial se guardan juntos: si algo falla, se revierte todo
+            // SKU, producto y stock inicial se guardan juntos: si algo falla, se revierte todo
             await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
+                if (string.IsNullOrEmpty(sku))
+                {
+                    var rule = await _skuGenerator.GetRuleAsync(companyId, category.Id, ct);
+                    sku = (await _skuGenerator.TakeAsync(rule, [request.Name], ct: ct))[0];
+                }
+
+                product = Product.Create(
+                    companyId,
+                    category.Id,
+                    sku,
+                    request.Name,
+                    request.Description,
+                    request.Price,
+                    request.Cost,
+                    request.ImageUrl);
+
+                if (!request.IsActive)
+                    product.Deactivate();
+
                 _productRepository.Add(product);
                 await _unitOfWork.SaveChangesAsync(ct);   // aquí se asigna product.Id
 
@@ -126,6 +144,9 @@ namespace FazSeller.Application.UseCases.Products
             if (!string.Equals(sku, product.Sku, StringComparison.OrdinalIgnoreCase)
                 && await _productRepository.ExistsBySkuAsync(companyId, sku, ct))
                 throw new ConflictException($"Ya existe un producto con el SKU '{sku}' en esta empresa.");
+
+            if (request.CategoryId is { } categoryId && categoryId != product.CategoryId)
+                product.ChangeCategory((await FindActiveCategoryAsync(categoryId, companyId, ct)).Id);
 
             // aquí va
             product.Update(sku, request.Name, request.Description,
@@ -187,10 +208,22 @@ namespace FazSeller.Application.UseCases.Products
             return MapToResponse(product);
         }
 
+        private async Task<Category> FindActiveCategoryAsync(long id, long companyId, CancellationToken ct)
+        {
+            var category = await _categoryRepository.GetByIdAsync(id, companyId, ct)
+                ?? throw new NotFoundException($"La categoría con ID {id} no fue encontrada.");
+
+            return category.IsActive
+                ? category
+                : throw new ConflictException($"La categoría '{category.Name}' está inactiva.");
+        }
+
         internal static ProductResponse MapToResponse(Product product)
         {
             return new ProductResponse(
                 product.Id,
+                product.CategoryId,
+                product.Category.Name,
                 product.Sku,
                 product.Name,
                 product.Description,

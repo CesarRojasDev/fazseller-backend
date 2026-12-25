@@ -16,6 +16,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public Task<Product?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
            _db.Products
+               .Include(p => p.Category)
                .Include(p => p.Stocks)
                    .ThenInclude(s => s.Warehouse)
                .FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
@@ -35,12 +36,16 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             if (!string.IsNullOrWhiteSpace(filter.Name))
                 query = query.Where(p => p.Name != null && p.Name.Contains(filter.Name));
 
+            if (filter.CategoryId.HasValue)
+                query = query.Where(p => p.CategoryId == filter.CategoryId.Value);
+
             if (filter.IsActive.HasValue)
                 query = query.Where(p => p.IsActive == filter.IsActive.Value);
 
             var totalItems = await query.CountAsync(ct);
 
             var items = await query
+             .Include(p => p.Category)
              .Include(p => p.Stocks)
                  .ThenInclude(s => s.Warehouse)
              .OrderBy(p => p.Name)
@@ -62,6 +67,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public async Task<IReadOnlyList<Product>> GetByCompanyIdAsync(long companyId, CancellationToken ct = default) =>
             await _db.Products
                 .AsNoTracking()
+                .Include(p => p.Category)
                 .Include(p => p.Stocks)
                     .ThenInclude(s => s.Warehouse)
                 .Where(p => p.CompanyId == companyId)
@@ -69,6 +75,12 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public Task<bool> ExistsBySkuAsync(long companyId, string sku, CancellationToken ct = default) =>
             _db.Products.AnyAsync(p => p.CompanyId == companyId && p.Sku == sku, ct);
+
+        public Task<List<string>> GetSkusStartingWithAsync(long companyId, string start, CancellationToken ct = default) =>
+            _db.Products
+                .Where(p => p.CompanyId == companyId && p.Sku.ToUpper().StartsWith(start.ToUpper()))
+                .Select(p => p.Sku)
+                .ToListAsync(ct);
 
         public Task<int> CountByCompanyIdAsync(long companyId, CancellationToken ct = default) =>
             _db.Products.CountAsync(p => p.CompanyId == companyId, ct);

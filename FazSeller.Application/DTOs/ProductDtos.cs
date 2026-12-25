@@ -7,10 +7,12 @@
     decimal Price,
     decimal? Cost,
     string? ImageUrl,
-    bool IsActive);
+    bool IsActive,
+    long? CategoryId = null);   // sin valor, conserva la categoría actual
 
+    // CategoryId es obligatorio. Sin Sku, se genera según la categoría.
     public record CreateProductRequest(
-        string Sku,
+        string? Sku,
         string? Name,
         string? Description,
         decimal? Price,
@@ -18,7 +20,8 @@
         string? ImageUrl,
         int Stock = 0,
         bool IsActive = true,
-        long? WarehouseId = null);
+        long? WarehouseId = null,
+        long? CategoryId = null);
 
     public record RenameProductRequest(string? Name);
     public record ChangeSkuRequest(string? Sku);
@@ -27,6 +30,8 @@
 
     public record ProductResponse(
         long Id,
+        long CategoryId,
+        string CategoryName,
         string Sku,
         string? Name,
         string? Description,

@@ -8,12 +8,20 @@ namespace FazSeller.Application.UseCases.Companies;
 public class CompanyUseCases : ICompanyUseCases
 {
     private readonly ICompanyRepository _companyRepository;
+    private readonly ICategoryRepository _categoryRepository;
+    private readonly ISkuRuleRepository _skuRuleRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public CompanyUseCases(ICompanyRepository companyRepository, IUnitOfWork unitOfWork)
+    public CompanyUseCases(
+        ICompanyRepository companyRepository,
+        IUnitOfWork unitOfWork,
+        ICategoryRepository categoryRepository,
+        ISkuRuleRepository skuRuleRepository)
     {
         _companyRepository = companyRepository;
         _unitOfWork = unitOfWork;
+        _categoryRepository = categoryRepository;
+        _skuRuleRepository = skuRuleRepository;
     }
 
     public async Task<IReadOnlyList<CompanyResponse>> GetAllAsync(CancellationToken ct = default)
@@ -47,6 +55,8 @@ public class CompanyUseCases : ICompanyUseCases
             request.Email);
 
         _companyRepository.Add(company);
+        _categoryRepository.Add(Category.CreateDefault(company));
+        _skuRuleRepository.Add(SkuRule.CreateDefault(company));
 
         await _unitOfWork.SaveChangesAsync(ct);
 

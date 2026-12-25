@@ -5,9 +5,10 @@ namespace FazSeller.Application.DTOs
 
     public record ProductImportRowDto(
         int RowNumber,
-        string Sku,
+        string? Sku,        // sin SKU, se genera según la categoría
         string? Name,
-        bool IsActive
+        bool IsActive,
+        string? Category    // sin categoría, va a la principal
     );
 
     public record ProductImportErrorDto(int RowNumber, string Message);

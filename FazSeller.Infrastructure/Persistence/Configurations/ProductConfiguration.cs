@@ -8,6 +8,11 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
         public void Configure(EntityTypeBuilder<Product> builder)
         {
             builder.HasIndex(p => new { p.CompanyId, p.Sku }).IsUnique();
+
+            builder.HasOne(p => p.Category)
+                .WithMany()
+                .HasForeignKey(p => p.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

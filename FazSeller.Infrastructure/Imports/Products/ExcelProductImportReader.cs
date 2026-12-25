@@ -12,14 +12,20 @@ namespace FazSeller.Infrastructure.Imports.Products
             using var workbook = new XLWorkbook(fileStream);
             var worksheet = workbook.Worksheets.First();
 
+            // La columna D solo se lee si su encabezado es "Categoría", para no confundirla con otros datos
+            var hasCategory = worksheet.Cell(1, 4).GetString().Trim()
+                .StartsWith("Categor", StringComparison.OrdinalIgnoreCase);
+
             foreach (var row in worksheet.RowsUsed().Skip(1)) // Skip header
             {
                 var sku = row.Cell(1).GetString().Trim();
-                if (string.IsNullOrWhiteSpace(sku))
+                var name = row.Cell(2).GetString().Trim();
+                if (string.IsNullOrWhiteSpace(sku) && string.IsNullOrWhiteSpace(name))
                     continue;
 
-                var name = row.Cell(2).GetString().Trim();
                 var activeCell = row.Cell(3).GetString().Trim();
+
+                var category = hasCategory ? row.Cell(4).GetString().Trim() : null;
 
                 bool isActive = true;
                 if (!string.IsNullOrWhiteSpace(activeCell))
@@ -31,9 +37,10 @@ namespace FazSeller.Infrastructure.Imports.Products
 
                 yield return new ProductImportRowDto(
                     RowNumber: row.RowNumber(),
-                    Sku: sku,
+                    Sku: string.IsNullOrWhiteSpace(sku) ? null : sku,
                     Name: string.IsNullOrWhiteSpace(name) ? null : name,
-                    IsActive: isActive
+                    IsActive: isActive,
+                    Category: string.IsNullOrWhiteSpace(category) ? null : category
                 );
             }
         }

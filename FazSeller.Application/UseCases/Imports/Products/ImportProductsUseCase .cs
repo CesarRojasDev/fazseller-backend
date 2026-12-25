@@ -3,6 +3,7 @@ using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.Skus;
 using FazSeller.Domain.Entities;
 
 namespace FazSeller.Application.UseCases.Imports.Products
@@ -13,17 +14,23 @@ namespace FazSeller.Application.UseCases.Imports.Products
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IExcelProductImportReader _reader;
+        private readonly ICategoryRepository _categoryRepository;
+        private readonly ISkuGenerator _skuGenerator;
 
         public ImportProductsUseCase(
             IProductRepository productRepository,
             ISubscriptionRepository subscriptionRepository,
             IUnitOfWork unitOfWork,
-            IExcelProductImportReader reader)
+            IExcelProductImportReader reader,
+            ICategoryRepository categoryRepository,
+            ISkuGenerator skuGenerator)
         {
             _productRepository = productRepository;
             _subscriptionRepository = subscriptionRepository;
             _unitOfWork = unitOfWork;
             _reader = reader;
+            _categoryRepository = categoryRepository;
+            _skuGenerator = skuGenerator;
         }
 
         public async Task<ImportProductsResponse> ExecuteAsync(ImportProductsRequest request, CancellationToken ct = default)
@@ -43,29 +50,48 @@ namespace FazSeller.Application.UseCases.Imports.Products
 
             var seenSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var skusInFile = rows.Select(r => r.Sku).ToList();
+            var skusInFile = rows.Select(r => r.Sku).OfType<string>().ToList();
             var existingProducts = await _productRepository.GetByCompanyIdAndSkusAsync(request.CompanyId, skusInFile, ct);
             var existingBySku = existingProducts.ToDictionary(p => p.Sku, StringComparer.OrdinalIgnoreCase);
 
             var currentCount = await _productRepository.CountByCompanyIdAsync(request.CompanyId, ct);
             var newProductsCount = 0;
 
+            var categories = await _categoryRepository.GetAllAsync(request.CompanyId, includeInactive: false, ct);
+            var categoriesByName = categories.ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
+            var defaultCategory = categories.First(c => c.IsDefault);
+
+            // Filas sin SKU: se generan al final, cuando ya se conocen todos los SKU del archivo
+            var rowsWithoutSku = new List<(ProductImportRowDto Row, Category Category)>();
+
             foreach (var row in rows)
             {
                 try
                 {
-                    if (!seenSkus.Add(row.Sku))
+                    Category? category = null;
+                    if (row.Category is not null && !categoriesByName.TryGetValue(row.Category, out category))
+                    {
+                        errors.Add(new ProductImportErrorDto(
+                            row.RowNumber, $"No existe una categoría activa con el nombre '{row.Category}'."));
+                        skipped++;
+                        continue;
+                    }
+
+                    if (row.Sku is not null && !seenSkus.Add(row.Sku))
                     {
                         errors.Add(new ProductImportErrorDto(row.RowNumber, $"SKU duplicado en el archivo: '{row.Sku}'."));
                         skipped++;
                         continue;
                     }
 
-                    if (existingBySku.TryGetValue(row.Sku, out var existing))
+                    if (row.Sku is not null && existingBySku.TryGetValue(row.Sku, out var existing))
                     {
                         existing.Rename(row.Name);
                         if (row.IsActive) existing.Activate();
                         else existing.Deactivate();
+
+                        // Sin categoría en el archivo, conserva la que ya tiene
+                        if (category is not null) existing.ChangeCategory(category.Id);
 
                         _productRepository.Update(existing);
                         updated++;
@@ -81,11 +107,15 @@ namespace FazSeller.Application.UseCases.Imports.Products
                             continue;
                         }
 
-                        var product = Product.Create(request.CompanyId, row.Sku, row.Name);
-                        if (!row.IsActive) product.Deactivate();
-
-                        _productRepository.Add(product);
                         newProductsCount++;
+
+                        if (row.Sku is null)
+                        {
+                            rowsWithoutSku.Add((row, category ?? defaultCategory));
+                            continue;
+                        }
+
+                        AddProduct(request.CompanyId, category ?? defaultCategory, row.Sku, row);
                         created++;
                     }
                 }
@@ -96,7 +126,12 @@ namespace FazSeller.Application.UseCases.Imports.Products
                 }
             }
 
-            await _unitOfWork.SaveChangesAsync(ct);
+            // Los SKU generados y los productos se guardan juntos: si algo falla, se revierte todo
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                created += await AddWithGeneratedSkuAsync(request.CompanyId, rowsWithoutSku, seenSkus, ct);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }, ct);
 
             return new ImportProductsResponse(
                 TotalRows: rows.Count,
@@ -105,6 +140,43 @@ namespace FazSeller.Application.UseCases.Imports.Products
                 Skipped: skipped,
                 Errors: errors
             );
+        }
+
+        private async Task<int> AddWithGeneratedSkuAsync(
+            long companyId, List<(ProductImportRowDto Row, Category Category)> rows,
+            HashSet<string> skusInFile, CancellationToken ct)
+        {
+            var pending = new List<(SkuRule Rule, ProductImportRowDto Row, Category Category)>();
+
+            foreach (var group in rows.GroupBy(r => r.Category.Id))
+            {
+                var rule = await _skuGenerator.GetRuleAsync(companyId, group.Key, ct);
+                pending.AddRange(group.Select(r => (rule, r.Row, r.Category)));
+            }
+
+            // Siempre en el mismo orden, para que dos importaciones simultáneas no se bloqueen entre sí
+            foreach (var group in pending.GroupBy(p => p.Rule.Id).OrderBy(g => g.Key))
+            {
+                var items = group.OrderBy(p => p.Row.RowNumber).ToList();
+                var skus = await _skuGenerator.TakeAsync(
+                    items[0].Rule, items.Select(p => p.Row.Name).ToList(), skusInFile, ct);
+
+                for (var i = 0; i < items.Count; i++)
+                {
+                    AddProduct(companyId, items[i].Category, skus[i], items[i].Row);
+                    skusInFile.Add(skus[i]);
+                }
+            }
+
+            return pending.Count;
+        }
+
+        private void AddProduct(long companyId, Category category, string sku, ProductImportRowDto row)
+        {
+            var product = Product.Create(companyId, category.Id, sku, row.Name);
+            if (!row.IsActive) product.Deactivate();
+
+            _productRepository.Add(product);
         }
     }
 }

@@ -6,6 +6,7 @@ namespace FazSeller.Domain.Entities
     public class Product : EntityBase
     {
         public long CompanyId { get; private set; }
+        public long CategoryId { get; private set; }
         public string Sku { get; private set; } = string.Empty;
         public string? Name { get; private set; }
         public string? Description { get; private set; }
@@ -15,6 +16,7 @@ namespace FazSeller.Domain.Entities
         public string? ImageUrl { get; private set; }
         public bool IsActive { get; private set; } = true;
         public Company Company { get; private set; } = null!;
+        public Category Category { get; private set; } = null!;
         public ICollection<ProductPlatform> ProductPlatforms { get; private set; } = new List<ProductPlatform>();
 
         private readonly List<ProductStock> _stocks = new();
@@ -22,25 +24,27 @@ namespace FazSeller.Domain.Entities
 
         private Product() { }
 
-        private Product(long companyId, string sku, string? name, string? description)
+        private Product(long companyId, long categoryId, string sku, string? name, string? description)
         {
             CompanyId = companyId;
+            CategoryId = categoryId;
             Sku = sku;
             Name = name;
             Description = description;
             CreatedAt = DateTime.UtcNow;
         }
 
-        public static Product Create(long companyId, string sku, string? name = null,
+        public static Product Create(long companyId, long categoryId, string sku, string? name = null,
           string? description = null, decimal? price = null, decimal? cost = null,
           string? imageUrl = null)
         {
             if (companyId <= 0) throw new ArgumentException("El CompanyId es inválido.");
+            if (categoryId <= 0) throw new ArgumentException("La categoría es obligatoria.");
             if (string.IsNullOrWhiteSpace(sku)) throw new ArgumentException("El SKU es obligatorio.");
             if (price < 0) throw new ArgumentException("El precio es inválido.");
             if (cost < 0) throw new ArgumentException("El costo es inválido.");
 
-            return new Product(companyId, sku.Trim(), name?.Trim(), description?.Trim())
+            return new Product(companyId, categoryId, sku.Trim(), name?.Trim(), description?.Trim())
             {
                 Price = price,
                 Cost = cost,
@@ -119,6 +123,14 @@ namespace FazSeller.Domain.Entities
         public void Rename(string? name)
         {
             Name = name?.Trim();
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // No cambia el SKU: puede estar en etiquetas o marketplaces
+        public void ChangeCategory(long categoryId)
+        {
+            if (categoryId <= 0) throw new ArgumentException("La categoría es obligatoria.");
+            CategoryId = categoryId;
             UpdatedAt = DateTime.UtcNow;
         }
 

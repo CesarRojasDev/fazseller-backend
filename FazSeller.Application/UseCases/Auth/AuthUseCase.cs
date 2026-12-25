@@ -13,6 +13,8 @@ namespace FazSeller.Application.UseCases.Auth
 
         private readonly IUserRepository _userRepository;
         private readonly ICompanyRepository _companyRepository;
+        private readonly ICategoryRepository _categoryRepository;
+        private readonly ISkuRuleRepository _skuRuleRepository;
         private readonly IPlanRepository _planRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IJwtTokenService _jwtTokenService;
@@ -26,7 +28,9 @@ namespace FazSeller.Application.UseCases.Auth
             IPasswordHasher passwordHasher,
             IJwtTokenService jwtTokenService,
             ISubscriptionRepository subscriptionRepository,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ICategoryRepository categoryRepository,
+            ISkuRuleRepository skuRuleRepository)
         {
             _userRepository = userRepository;
             _companyRepository = companyRepository;
@@ -35,6 +39,8 @@ namespace FazSeller.Application.UseCases.Auth
             _jwtTokenService = jwtTokenService;
             _subscriptionRepository = subscriptionRepository;
             _unitOfWork = unitOfWork;
+            _categoryRepository = categoryRepository;
+            _skuRuleRepository = skuRuleRepository;
         }
 
         public async Task<MeResponse> GetMeAsync(long userId, CancellationToken ct = default)
@@ -94,6 +100,8 @@ namespace FazSeller.Application.UseCases.Auth
                 passwordHash);
 
             _companyRepository.Add(company);   // also inserts the subscription (navigation)
+            _categoryRepository.Add(Category.CreateDefault(company));
+            _skuRuleRepository.Add(SkuRule.CreateDefault(company));
             _userRepository.Add(user);
 
             await _unitOfWork.SaveChangesAsync(ct);   // single transaction
