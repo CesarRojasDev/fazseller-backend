@@ -1,5 +1,6 @@
 ﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
+using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
 using FazSeller.Domain.Entities;
 using FazSeller.Domain.Enums;
@@ -11,28 +12,35 @@ namespace FazSeller.Application.UseCases.Sales
         private readonly ISaleRepository _saleRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IWarehouseRepository _warehouseRepository;
+        private readonly ICompanyRepository _companyRepository;
+        private readonly ICurrentUserService _currentUser;
 
         public SaleUseCases(
             ISaleRepository saleRepository,
             IUnitOfWork unitOfWork,
-            IWarehouseRepository warehouseRepository)
+            IWarehouseRepository warehouseRepository,
+            ICompanyRepository companyRepository,
+            ICurrentUserService currentUser)
         {
             _saleRepository = saleRepository;
             _unitOfWork = unitOfWork;
             _warehouseRepository = warehouseRepository;
+            _companyRepository = companyRepository;
+            _currentUser = currentUser;
         }
 
-        public async Task<PagedResponse<SaleResponse>> GetAllAsync(long companyId, SaleFilterRequest filter, CancellationToken ct = default)
+        public async Task<PagedResponse<SaleResponse>> GetAllAsync(
+            long companyId, SaleFilterRequest filter, CancellationToken ct = default)
         {
             var paged = await _saleRepository.GetAllAsync(companyId, filter, ct);
-            var items = paged.Items.Select(MapToResponse).ToList();
+            var items = await ToResponsesAsync(paged.Items, ct);
 
             return new PagedResponse<SaleResponse>(
                 items, paged.Page, paged.PageSize, paged.TotalItems, paged.TotalPages);
         }
 
         public async Task<SaleResponse> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
-            MapToResponse(await FindAsync(id, companyId, ct));
+            await ToResponseAsync(await FindAsync(id, companyId, ct), ct);
 
         public async Task<SaleResponse> CreateAsync(long companyId, CreateSaleRequest request, CancellationToken ct = default)
         {
@@ -45,15 +53,30 @@ namespace FazSeller.Application.UseCases.Sales
             if (request.Items.Any(i => i.Quantity <= 0))
                 throw new ArgumentException("Las cantidades deben ser mayores a cero.");
 
+            // Boleta y factura requieren datos fiscales verificados
+            if (request.DocumentType is SaleDocumentType.Boleta or SaleDocumentType.Factura)
+            {
+                var company = await _companyRepository.GetByIdAsync(companyId, ct)
+                    ?? throw new NotFoundException("La empresa no fue encontrada.");
+
+                if (!company.CanInvoice)
+                    throw new ConflictException(
+                        "Tu empresa no tiene la facturación habilitada. Solo puedes emitir notas de venta.");
+            }
+
             // Si un producto viene en dos líneas, se suman antes de validar el stock
             var lines = request.Items
                 .GroupBy(i => i.ProductId)
                 .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
                 .ToList();
 
-            // Las ventas salen del almacén principal
-            var warehouse = await _warehouseRepository.GetDefaultAsync(companyId, ct)
-                ?? throw new ConflictException("La empresa no tiene un almacén principal.");
+            // Sale del almacén elegido; si no llega ninguno, del principal
+            var warehouse = request.WarehouseId is { } warehouseId
+                ? await _warehouseRepository.GetByIdAsync(warehouseId, companyId, ct)
+                : await _warehouseRepository.GetDefaultAsync(companyId, ct);
+
+            if (warehouse is null || !warehouse.IsActive)
+                throw new NotFoundException("No se encontró un almacén activo para la venta.");
 
             var products = await _saleRepository.GetProductsForUpdateAsync(
                 companyId, lines.Select(l => l.ProductId).ToList(), ct);
@@ -118,10 +141,10 @@ namespace FazSeller.Application.UseCases.Sales
 
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return MapToResponse(await FindAsync(sale.Id, companyId, ct));
+            return await ToResponseAsync(await FindAsync(sale.Id, companyId, ct), ct);
         }
-        public async Task<SaleResponse> CancelAsync(
-    long id, long companyId, CancelSaleRequest request, CancellationToken ct = default)
+
+        public async Task<SaleResponse> CancelAsync(long id, long companyId, CancelSaleRequest request, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(request.Reason))
                 throw new ArgumentException("El motivo de la anulación es obligatorio.");
@@ -164,7 +187,7 @@ namespace FazSeller.Application.UseCases.Sales
             }
 
             // 2. Anula la venta (el dominio verifica que no quede boleta/factura vigente)
-            sale.Cancel();
+            sale.Cancel(_currentUser.UserId, request.Reason);
 
             // 3. Devuelve el stock de cada línea
             foreach (var item in sale.Items)
@@ -178,15 +201,36 @@ namespace FazSeller.Application.UseCases.Sales
             // Un solo SaveChanges: nota de crédito, estado de la venta y stock en una operación atómica
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return MapToResponse(await FindAsync(sale.Id, companyId, ct));
+            return await ToResponseAsync(await FindAsync(sale.Id, companyId, ct), ct);
         }
 
         private async Task<Sale> FindAsync(long id, long companyId, CancellationToken ct) =>
             await _saleRepository.GetByIdAsync(id, companyId, ct)
                 ?? throw new NotFoundException($"La venta con ID {id} no fue encontrada.");
+        private async Task<SaleResponse> ToResponseAsync(Sale s, CancellationToken ct) =>
+    (await ToResponsesAsync([s], ct))[0];
+
+        private async Task<List<SaleResponse>> ToResponsesAsync(
+            IEnumerable<Sale> sales, CancellationToken ct)
+        {
+            var list = sales.ToList();
+            var ids = list
+                .SelectMany(s => new long?[] { s.CreatedByUserId, s.CancelledByUserId })
+                .OfType<long>()
+                .Distinct()
+                .ToList();
+
+            var users = await _saleRepository.GetUserNamesAsync(ids, ct);
+
+            return list.Select(s => MapToResponse(s) with
+            {
+                CreatedByName = users.GetValueOrDefault(s.CreatedByUserId),
+                CancelledByName = s.CancelledByUserId is { } id ? users.GetValueOrDefault(id) : null
+            }).ToList();
+        }
 
         private static SaleResponse MapToResponse(Sale s) =>
-            new(s.Id, s.CustomerId, s.ParentSaleId, s.SoldAt,
+            new(s.Id, s.Code, s.CustomerId, s.ParentSaleId, s.SoldAt,
                 s.Subtotal, s.Discount, s.Total, s.AmountPaid, s.ChangeGiven,
                 s.Notes, s.Status.ToString(), s.CreatedAt,
                 s.Items.Select(i => new SaleItemResponse(
@@ -196,6 +240,7 @@ namespace FazSeller.Application.UseCases.Sales
                 s.Documents.Select(d => new SaleDocumentResponse(
                     d.Id, d.Type.ToString(), d.DocumentNumber, d.CustomerDocumentNumber,
                     d.IssuedAt, d.TaxableBase, d.Igv, d.Total,
-                    d.Status.ToString(), d.ReferenceDocumentId, d.Reason)).ToList());
+                    d.Status.ToString(), d.ReferenceDocumentId, d.Reason)).ToList(), s.CreatedByUserId, s.UpdatedByUserId,
+                s.CancelledByUserId, s.CancelledAt, s.CancelReason);
     }
 }

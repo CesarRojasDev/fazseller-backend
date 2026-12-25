@@ -11,6 +11,12 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public SaleRepository(AppDbContext db) => _db = db;
 
+        public Task<Dictionary<long, string>> GetUserNamesAsync(
+            IReadOnlyCollection<long> ids, CancellationToken ct = default) =>
+            _db.Set<User>()
+                .Where(u => ids.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.FirstName + " " + u.LastName, ct);
+
         public Task<Sale?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
             _db.Set<Sale>()
                 .Include(s => s.Items).ThenInclude(i => i.Product)

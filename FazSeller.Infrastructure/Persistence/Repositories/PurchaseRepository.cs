@@ -16,7 +16,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public Task<Dictionary<long, string>> GetUserNamesAsync(List<long> ids, CancellationToken ct) =>
             _db.Set<User>()
                 .Where(u => ids.Contains(u.Id))
-                .ToDictionaryAsync(u => u.Id, u => u.FirstName, ct);
+                .ToDictionaryAsync(u => u.Id, u => u.FirstName + " " + u.LastName, ct);
 
         public Task<bool> ExistsDocumentAsync(long companyId, long supplierId, PurchaseDocumentType type, string number, CancellationToken ct = default) =>
          _db.Set<Purchase>().AnyAsync(p => p.CompanyId == companyId && p.SupplierId == supplierId

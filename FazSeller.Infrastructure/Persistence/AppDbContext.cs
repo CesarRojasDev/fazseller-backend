@@ -1,11 +1,19 @@
-﻿using FazSeller.Domain.Entities;
+﻿using FazSeller.Application.Interfaces;
+using FazSeller.Domain.Common;
+using FazSeller.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FazSeller.Infrastructure.Persistence
 {
     public class AppDbContext : DbContext
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+        private readonly ICurrentUserService _currentUser;
+
+        public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserService currentUser) : base(options) 
+        {
+            _currentUser = currentUser;
+        }
+
         public DbSet<Company> Companies => Set<Company>();
         public DbSet<Platform> Platforms => Set<Platform>();
         public DbSet<PlatformAccount> PlatformAccounts => Set<PlatformAccount>();
@@ -28,6 +36,22 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<PurchasePayment> PurchasePayments => Set<PurchasePayment>();
         public DbSet<Warehouse> Warehouses => Set<Warehouse>();
         public DbSet<ProductStock> ProductStocks => Set<ProductStock>();
+
+
+        // Guarda quién creó y quién modificó
+        public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess, CancellationToken ct = default)
+        {
+            foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
+            {
+                if (entry.State == EntityState.Added)
+                    entry.Property(e => e.CreatedByUserId).CurrentValue = _currentUser.UserId;
+                else if (entry.State == EntityState.Modified)
+                    entry.Property(e => e.UpdatedByUserId).CurrentValue = _currentUser.UserId;
+            }
+
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {

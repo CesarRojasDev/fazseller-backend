@@ -51,9 +51,10 @@ namespace FazSeller.Application.UseCases.Auth
             var plan = subscription?.Plan;
 
             return new MeResponse(
-                user.Id, user.FirstName, user.LastName, user.Email, user.Role.ToString(),
-                company.Id, company.Name,
-                plan?.Code ?? "", plan?.Name ?? "", plan?.MaxProducts ?? 0);
+             user.Id, user.FirstName, user.LastName, user.Email, user.Role.ToString(),
+             company.Id, company.Name,
+             plan?.Code ?? "", plan?.Name ?? "", plan?.MaxProducts ?? 0,
+             company.FiscalStatus.ToString(), company.CanInvoice);
         }
 
         public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default)

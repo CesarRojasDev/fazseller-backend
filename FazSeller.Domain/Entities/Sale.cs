@@ -5,12 +5,13 @@ namespace FazSeller.Domain.Entities
 {
     // Hecho comercial: qué se vendió, a quién, cuánto y cómo se pagó.
     // Los comprobantes fiscales viven en SaleDocument (1 venta -> N comprobantes).
-    public class Sale : EntityBase
+    public class Sale : AuditableEntity
     {
         private readonly List<SaleItem> _items = new();
         private readonly List<SalePayment> _payments = new();
         private readonly List<SaleDocument> _documents = new();
 
+        public string Code => $"VTA-{Id:D6}";  // código de la compra, no se guarda en la BD
         public long CompanyId { get; private set; }
         public long WarehouseId { get; private set; }      // de dónde sale la mercadería
         public long? CustomerId { get; private set; }       // null = Cliente general
@@ -23,6 +24,9 @@ namespace FazSeller.Domain.Entities
         public decimal AmountPaid { get; private set; }     // suma de pagos recibidos
         public decimal ChangeGiven { get; private set; }    // vuelto (solo sale del efectivo)
         public string? Notes { get; private set; }
+        public long? CancelledByUserId { get; private set; }
+        public DateTime? CancelledAt { get; private set; }
+        public string? CancelReason { get; private set; }
         public SaleStatus Status { get; private set; } = SaleStatus.Draft;
         public IReadOnlyCollection<SaleItem> Items => _items;
         public IReadOnlyCollection<SalePayment> Payments => _payments;
@@ -31,8 +35,12 @@ namespace FazSeller.Domain.Entities
         private Sale() { }
 
         public static Sale Create(
-            long companyId, long warehouseId, long? customerId, long? parentSaleId = null,
-            string? notes = null, long? cashSessionId = null)
+            long companyId,
+            long warehouseId,
+            long? customerId,
+            long? parentSaleId = null,
+            string? notes = null,
+            long? cashSessionId = null)
         {
             if (companyId <= 0) throw new ArgumentException("El CompanyId es inválido.");
             if (warehouseId <= 0) throw new ArgumentException("El almacén es inválido.");
@@ -104,12 +112,14 @@ namespace FazSeller.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
-        public void Cancel()
+        public void Cancel(long userId, string reason)
         {
             if (Status != SaleStatus.Completed)
                 throw new InvalidOperationException("Solo se puede anular una venta completada.");
-
-            // Boleta/factura vigente: primero hay que anularla con una nota de crédito
+            if (userId <= 0)
+                throw new ArgumentException("El usuario es inválido.");
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Debes indicar el motivo de anulación.");
             if (_documents.Any(d => !d.IsNote
                                  && d.Type != SaleDocumentType.NotaVenta
                                  && d.Status == SaleDocumentStatus.Issued))
@@ -121,7 +131,9 @@ namespace FazSeller.Domain.Entities
                 d.Void();
 
             Status = SaleStatus.Cancelled;
-            UpdatedAt = DateTime.UtcNow;
+            CancelledByUserId = userId;
+            CancelReason = reason.Trim();
+            CancelledAt = UpdatedAt = DateTime.UtcNow;
         }
 
         // Boleta, factura o nota de venta por el total de la venta

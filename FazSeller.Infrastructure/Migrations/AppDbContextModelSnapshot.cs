@@ -1001,6 +1001,18 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount_paid");
 
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<long?>("CancelledByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cancelled_by_user_id");
+
                     b.Property<long?>("CashSessionId")
                         .HasColumnType("bigint")
                         .HasColumnName("cash_session_id");
@@ -1017,6 +1029,10 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
 
                     b.Property<long?>("CustomerId")
                         .HasColumnType("bigint")
@@ -1060,6 +1076,10 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_user_id");
 
                     b.Property<long>("WarehouseId")
                         .HasColumnType("bigint")
@@ -1714,12 +1734,14 @@ namespace FazSeller.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_product_stocks_products_product_id");
 
-                    b.HasOne("FazSeller.Domain.Entities.Warehouse", null)
+                    b.HasOne("FazSeller.Domain.Entities.Warehouse", "Warehouse")
                         .WithMany()
                         .HasForeignKey("WarehouseId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_product_stocks_warehouses_warehouse_id");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Purchase", b =>

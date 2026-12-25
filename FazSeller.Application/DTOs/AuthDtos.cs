@@ -2,9 +2,10 @@
 namespace FazSeller.Application.DTOs
 {
     public record MeResponse(
-    long UserId, string FirstName, string LastName, string Email, string Role,
-    long CompanyId, string CompanyName,
-    string PlanCode, string PlanName, int ProductLimit);
+        long UserId, string FirstName, string LastName, string Email, string Role,
+        long CompanyId, string CompanyName,
+        string PlanCode, string PlanName, int ProductLimit,
+        string FiscalStatus, bool CanInvoice);
 
     public record RegisterRequest(
         string FirstName,

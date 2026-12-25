@@ -13,7 +13,8 @@ namespace FazSeller.Application.DTOs
         decimal Discount,
         string? Notes,
         List<CreateSaleItemRequest> Items,
-        List<CreateSalePaymentRequest> Payments);
+        List<CreateSalePaymentRequest> Payments,
+        long? WarehouseId = null);
 
     public record CreateSaleItemRequest(long ProductId, int Quantity);
 
@@ -34,10 +35,17 @@ namespace FazSeller.Application.DTOs
         string Status, long? ReferenceDocumentId, string? Reason);
 
     public record SaleResponse(
-        long Id, long? CustomerId, long? ParentSaleId, DateTime SoldAt,
+        long Id, string Code, long? CustomerId, long? ParentSaleId, DateTime SoldAt,
         decimal Subtotal, decimal Discount, decimal Total, decimal AmountPaid, decimal ChangeGiven,
         string? Notes, string Status, DateTime CreatedAt,
         List<SaleItemResponse> Items,
         List<SalePaymentResponse> Payments,
-        List<SaleDocumentResponse> Documents);
+        List<SaleDocumentResponse> Documents,
+        long CreatedByUserId,
+        long? UpdatedByUserId,
+        long? CancelledByUserId,
+        DateTime? CancelledAt,
+        string? CancelReason,
+        string? CreatedByName = null,
+        string? CancelledByName = null);
 }

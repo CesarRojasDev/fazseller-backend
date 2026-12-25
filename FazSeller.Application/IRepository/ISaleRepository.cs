@@ -5,6 +5,8 @@ namespace FazSeller.Application.IRepository
 {
     public interface ISaleRepository
     {
+        Task<Dictionary<long, string>> GetUserNamesAsync(IReadOnlyCollection<long> ids, CancellationToken ct = default);
+        
         // Venta completa (ítems + producto, pagos y comprobantes), con tracking
         Task<Sale?> GetByIdAsync(long id, long companyId, CancellationToken ct = default);
 
