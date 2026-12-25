@@ -125,21 +125,25 @@ namespace FazSeller.Application.UseCases.Sales
 
             sale.IssueDocument(request.DocumentType, correlative, request.CustomerDocumentNumber);
 
-            // Paso 1: guarda venta + comprobante (EF lo hace en una sola operación atómica)
-            // y asigna el Id de la venta, que necesita el movimiento de stock.
-            _saleRepository.Add(sale);
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            // Paso 2: descuenta stock y registra los movimientos (otra operación atómica).
-            foreach (var line in lines)
+            // Venta y stock se guardan juntos: si algo falla, se revierte todo
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
-                var movement = productsById[line.ProductId]
-                    .RemoveStock(line.Quantity, StockMovementType.Sale, sale.Id, sale.WarehouseId);
+                // Paso 1: guarda venta + comprobante y asigna el Id de la venta,
+                // que necesita el movimiento de stock.
+                _saleRepository.Add(sale);
+                await _unitOfWork.SaveChangesAsync(ct);
 
-                _saleRepository.AddStockMovement(movement);
-            }
+                // Paso 2: descuenta stock y registra los movimientos.
+                foreach (var line in lines)
+                {
+                    var movement = productsById[line.ProductId]
+                        .RemoveStock(line.Quantity, StockMovementType.Sale, sale.Id, sale.WarehouseId);
 
-            await _unitOfWork.SaveChangesAsync(ct);
+                    _saleRepository.AddStockMovement(movement);
+                }
+
+                await _unitOfWork.SaveChangesAsync(ct);
+            }, ct);
 
             return await ToResponseAsync(await FindAsync(sale.Id, companyId, ct), ct);
         }

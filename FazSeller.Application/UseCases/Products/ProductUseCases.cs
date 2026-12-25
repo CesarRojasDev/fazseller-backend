@@ -96,16 +96,20 @@ namespace FazSeller.Application.UseCases.Products
             if (!request.IsActive)
                 product.Deactivate();
 
-            _productRepository.Add(product);
-            await _unitOfWork.SaveChangesAsync(ct);   // aquí se asigna product.Id
-
-            if (warehouse is not null)
+            // Producto y stock inicial se guardan juntos: si algo falla, se revierte todo
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
-                var movement = product.AddStock(
-                    request.Stock, StockMovementType.InitialStock, product.Id, warehouse.Id);
-                _productRepository.AddStockMovement(movement);
-                await _unitOfWork.SaveChangesAsync(ct);
-            }
+                _productRepository.Add(product);
+                await _unitOfWork.SaveChangesAsync(ct);   // aquí se asigna product.Id
+
+                if (warehouse is not null)
+                {
+                    var movement = product.AddStock(
+                        request.Stock, StockMovementType.InitialStock, product.Id, warehouse.Id);
+                    _productRepository.AddStockMovement(movement);
+                    await _unitOfWork.SaveChangesAsync(ct);
+                }
+            }, ct);
 
             return MapToResponse(product);
         }

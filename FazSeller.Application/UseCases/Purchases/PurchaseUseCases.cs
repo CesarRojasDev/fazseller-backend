@@ -68,17 +68,21 @@ namespace FazSeller.Application.UseCases.Purchases
 
             if (purchase.Payments.Count == 0)
                 throw new ArgumentException("Registra al menos un pago para recibir la compra.");
-            // 1er guardado: genera el Id que usan los movimientos de stock
-            _purchaseRepository.Add(purchase);
-            await _unitOfWork.SaveChangesAsync(ct);
 
-            var saved = await FindAsync(purchase.Id, companyId, ct);
-            ApplyReceive(saved);
+            // Compra y stock se guardan juntos: si algo falla, se revierte todo
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                // 1er guardado: genera el Id que usan los movimientos de stock
+                _purchaseRepository.Add(purchase);
+                await _unitOfWork.SaveChangesAsync(ct);
 
-            // 2do guardado: estado, stock, costo y movimientos
-            await _unitOfWork.SaveChangesAsync(ct);
+                ApplyReceive(await FindAsync(purchase.Id, companyId, ct));
 
-            return await ToResponseAsync(saved, ct);
+                // 2do guardado: estado, stock, costo y movimientos
+                await _unitOfWork.SaveChangesAsync(ct);
+            }, ct);
+
+            return await ToResponseAsync(await FindAsync(purchase.Id, companyId, ct), ct);
         }
 
         public async Task<PurchaseResponse> OrderAsync(long id, long companyId, CancellationToken ct = default)
