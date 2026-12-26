@@ -56,5 +56,8 @@ namespace FazSeller.Api.Services
                 return role;
             }
         }
+
+        public Guid? SessionId =>
+            Guid.TryParse(Principal?.FindFirst("sessionId")?.Value, out var id) ? id : null;
     }
 }

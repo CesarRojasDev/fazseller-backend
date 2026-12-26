@@ -18,6 +18,8 @@ namespace FazSeller.Application.UseCases.Auth
         private readonly IPlanRepository _planRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IJwtTokenService _jwtTokenService;
+        private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IRefreshTokenGenerator _refreshTokenGenerator;
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IUnitOfWork _unitOfWork;
 
@@ -30,7 +32,9 @@ namespace FazSeller.Application.UseCases.Auth
             ISubscriptionRepository subscriptionRepository,
             IUnitOfWork unitOfWork,
             ICategoryRepository categoryRepository,
-            ISkuRuleRepository skuRuleRepository)
+            ISkuRuleRepository skuRuleRepository,
+            IRefreshTokenRepository refreshTokenRepository,
+            IRefreshTokenGenerator refreshTokenGenerator)
         {
             _userRepository = userRepository;
             _companyRepository = companyRepository;
@@ -41,6 +45,8 @@ namespace FazSeller.Application.UseCases.Auth
             _unitOfWork = unitOfWork;
             _categoryRepository = categoryRepository;
             _skuRuleRepository = skuRuleRepository;
+            _refreshTokenRepository = refreshTokenRepository;
+            _refreshTokenGenerator = refreshTokenGenerator;
         }
 
         public async Task<MeResponse> GetMeAsync(long userId, CancellationToken ct = default)
@@ -104,9 +110,12 @@ namespace FazSeller.Application.UseCases.Auth
             _skuRuleRepository.Add(SkuRule.CreateDefault(company));
             _userRepository.Add(user);
 
+            var sessionId = Guid.NewGuid();
+            var refreshToken = AddRefreshToken(user, sessionId);
+
             await _unitOfWork.SaveChangesAsync(ct);   // single transaction
 
-            return BuildResponse(user);
+            return BuildResponse(user, sessionId, refreshToken);
         }
 
         public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
@@ -127,12 +136,91 @@ namespace FazSeller.Application.UseCases.Auth
 
             user.UpdateLastLogin();
             _userRepository.Update(user);
+
+            var sessionId = Guid.NewGuid();
+            var refreshToken = AddRefreshToken(user, sessionId);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return BuildResponse(user);
+            await _refreshTokenRepository.DeleteExpiredAsync(user.Id, ct);
+
+            return BuildResponse(user, sessionId, refreshToken);
         }
 
-        private AuthResponse BuildResponse(User user) =>
-            new(_jwtTokenService.GenerateToken(user), user.Id, user.FirstName, user.LastName, user.Email, user.Role.ToString());
+        public async Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken ct = default)
+        {
+            AuthResponse? response = null;
+
+            if (!string.IsNullOrWhiteSpace(request.RefreshToken))
+            {
+                var tokenHash = _refreshTokenGenerator.Hash(request.RefreshToken);
+                await _unitOfWork.ExecuteInTransactionAsync(
+                    async () => response = await RotateAsync(tokenHash, ct), ct);
+            }
+
+            // Se lanza fuera de la transacción para no deshacer la revocación de una sesión comprometida
+            return response ?? throw new UnauthorizedAccessException("Tu sesión expiró. Inicia sesión de nuevo.");
+        }
+
+        public async Task LogoutAsync(RefreshTokenRequest request, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+                return;
+
+            var tokenHash = _refreshTokenGenerator.Hash(request.RefreshToken);
+
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                var token = await _refreshTokenRepository.GetByHashForUpdateAsync(tokenHash, ct);
+                if (token is not null)
+                    await _refreshTokenRepository.RevokeSessionAsync(token.SessionId, ct);
+            }, ct);
+        }
+
+        // Cambia el token por uno nuevo. Null si la sesión ya no es válida.
+        private async Task<AuthResponse?> RotateAsync(string tokenHash, CancellationToken ct)
+        {
+            var now = DateTime.UtcNow;
+
+            var token = await _refreshTokenRepository.GetByHashForUpdateAsync(tokenHash, ct);
+            if (token is null || !token.IsActive(now))
+                return null;
+
+            if (token.IsReused(now))
+            {
+                await _refreshTokenRepository.RevokeSessionAsync(token.SessionId, ct);
+                return null;
+            }
+
+            var user = token.User;
+            if (!user.IsActive)
+                return null;
+
+            var company = await _companyRepository.GetByIdAsync(user.CompanyId, ct);
+            if (company is null || !company.IsActive)
+                return null;
+
+            token.MarkAsUsed(now);
+            var refreshToken = AddRefreshToken(user, token.SessionId);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            // El JWT se arma con el rol y la empresa actuales de la base de datos
+            return BuildResponse(user, token.SessionId, refreshToken);
+        }
+
+        private GeneratedRefreshToken AddRefreshToken(User user, Guid sessionId)
+        {
+            var generated = _refreshTokenGenerator.Generate();
+            _refreshTokenRepository.Add(RefreshToken.Create(user, sessionId, generated.Hash, generated.ExpiresAt));
+            return generated;
+        }
+
+        private AuthResponse BuildResponse(User user, Guid sessionId, GeneratedRefreshToken refreshToken)
+        {
+            var accessToken = _jwtTokenService.GenerateToken(user, sessionId);
+
+            return new(
+                accessToken.Token, user.Id, user.FirstName, user.LastName, user.Email, user.Role.ToString(),
+                accessToken.ExpiresAt, refreshToken.Token, refreshToken.ExpiresAt);
+        }
     }
 }

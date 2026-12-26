@@ -32,9 +32,9 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPut("me/password")]
-        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
         {
-            await _userUseCases.ChangePasswordAsync(_currentUser.UserId, request);
+            await _userUseCases.ChangePasswordAsync(_currentUser.UserId, _currentUser.SessionId, request, ct);
 
             return NoContent();
         }

@@ -18,14 +18,17 @@ namespace FazSeller.Infrastructure.Security
             _settings = settings.Value;
         }
 
-        public string GenerateToken(User user)
+        public AccessToken GenerateToken(User user, Guid sessionId)
         {
+            var expiresAt = DateTime.UtcNow.AddMinutes(_settings.ExpiryMinutes);
+
             var claims = new List<Claim>
             {
                 new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new(JwtRegisteredClaimNames.Email, user.Email),
                 new(ClaimTypes.Role, user.Role.ToString()),
                 new("companyId", user.CompanyId.ToString()),
+                new("sessionId", sessionId.ToString()),
                 new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
 
@@ -36,11 +39,11 @@ namespace FazSeller.Infrastructure.Security
                 issuer: _settings.Issuer,
                 audience: _settings.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(_settings.ExpiryMinutes),
+                expires: expiresAt,
                 signingCredentials: creds
             );
 
-            return new JwtSecurityTokenHandler().WriteToken(token);
+            return new(new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
         }
     }
 }

@@ -13,17 +13,20 @@ namespace FazSeller.Application.UseCases.Users
 
         private readonly IUserRepository _userRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
+        private readonly IRefreshTokenRepository _refreshTokenRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IUnitOfWork _unitOfWork;
 
         public UserUseCases(
             IUserRepository userRepository,
             ISubscriptionRepository subscriptionRepository,
+            IRefreshTokenRepository refreshTokenRepository,
             IPasswordHasher passwordHasher,
             IUnitOfWork unitOfWork)
         {
             _userRepository = userRepository;
             _subscriptionRepository = subscriptionRepository;
+            _refreshTokenRepository = refreshTokenRepository;
             _passwordHasher = passwordHasher;
             _unitOfWork = unitOfWork;
         }
@@ -79,9 +82,9 @@ namespace FazSeller.Application.UseCases.Users
             return MapToResponse(user);
         }
 
-        public async Task ChangePasswordAsync(long userId, ChangePasswordRequest request)
+        public async Task ChangePasswordAsync(long userId, Guid? currentSessionId, ChangePasswordRequest request, CancellationToken ct = default)
         {
-            var user = await _userRepository.GetByIdAsync(userId)
+            var user = await _userRepository.GetByIdAsync(userId, ct)
                 ?? throw new NotFoundException($"El usuario con ID {userId} no fue encontrado.");
 
             if (!_passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
@@ -92,8 +95,9 @@ namespace FazSeller.Application.UseCases.Users
 
             user.ChangePassword(_passwordHasher.Hash(request.NewPassword));
 
+            // Cierra las demás sesiones; la actual sigue abierta
             _userRepository.Update(user);
-            await _unitOfWork.SaveChangesAsync();
+            await SaveAndRevokeSessionsAsync(user, currentSessionId, ct);
         }
 
         public async Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken ct = default)
@@ -130,7 +134,7 @@ namespace FazSeller.Application.UseCases.Users
             user.Deactivate();
 
             _userRepository.Update(user);
-            await _unitOfWork.SaveChangesAsync(ct);
+            await SaveAndRevokeSessionsAsync(user, exceptSessionId: null, ct);
         }
 
         public async Task ActivateAsync(long id, long? companyId, bool canEditOwner, CancellationToken ct = default)
@@ -145,6 +149,14 @@ namespace FazSeller.Application.UseCases.Users
             _userRepository.Update(user);
             await _unitOfWork.SaveChangesAsync(ct);
         }
+
+        // Guardar primero bloquea al usuario: una renovación simultánea espera y encuentra su token revocado
+        private Task SaveAndRevokeSessionsAsync(User user, Guid? exceptSessionId, CancellationToken ct) =>
+            _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+                await _refreshTokenRepository.RevokeAllAsync(user.Id, exceptSessionId, ct);
+            }, ct);
 
         private async Task EnsureUserLimitAsync(long companyId, CancellationToken ct)
         {

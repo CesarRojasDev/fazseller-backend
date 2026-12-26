@@ -8,5 +8,8 @@ namespace FazSeller.Application.Interfaces
         long UserId { get; }
         long CompanyId { get; }
         UserRole Role { get; }
+
+        // Null en los tokens emitidos antes de que existieran las sesiones
+        Guid? SessionId { get; }
     }
 }

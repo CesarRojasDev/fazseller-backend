@@ -26,6 +26,7 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<ExecutionDetail> ExecutionDetails => Set<ExecutionDetail>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<User> Users => Set<User>();
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<Plan> Plans => Set<Plan>();
         public DbSet<Supplier> Suppliers => Set<Supplier>();

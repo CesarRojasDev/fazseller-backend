@@ -15,6 +15,7 @@ namespace FazSeller.Application.DTOs
         string? BusinessName = null   // no CompanyId, no Role
     );
     public record LoginRequest(string Email, string Password);
+    public record RefreshTokenRequest(string RefreshToken);
 
     public record AuthResponse(
        string Token,
@@ -22,6 +23,9 @@ namespace FazSeller.Application.DTOs
        string FirstName,
        string LastName,
        string Email,
-       string Role
+       string Role,
+       DateTime TokenExpiresAt,
+       string RefreshToken,
+       DateTime RefreshTokenExpiresAt
    );
 }

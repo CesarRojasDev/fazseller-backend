@@ -42,5 +42,22 @@ namespace FazSeller.Api.Controllers
             var result = await _authUseCases.LoginAsync(request, ct);
             return Ok(result);
         }
+
+        [AllowAnonymous]
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request, CancellationToken ct)
+        {
+            var result = await _authUseCases.RefreshAsync(request, ct);
+            return Ok(result);
+        }
+
+        // Anónimo para poder cerrar sesión aunque el JWT ya haya vencido
+        [AllowAnonymous]
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request, CancellationToken ct)
+        {
+            await _authUseCases.LogoutAsync(request, ct);
+            return NoContent();
+        }
     }
 }
