@@ -2,6 +2,7 @@
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Domain.Entities;
 using FazSeller.Domain.Enums;
 
@@ -11,8 +12,11 @@ namespace FazSeller.Application.UseCases.Sales
     {
         private readonly ISaleRepository _saleRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IListingPricingService _listingPricing;
         private readonly IWarehouseRepository _warehouseRepository;
         private readonly ICompanyRepository _companyRepository;
+        private readonly IPlatformAccountRepository _platformAccountRepository;
+        private readonly IProductPlatformRepository _productPlatformRepository;
         private readonly ICurrentUserService _currentUser;
 
         public SaleUseCases(
@@ -20,13 +24,19 @@ namespace FazSeller.Application.UseCases.Sales
             IUnitOfWork unitOfWork,
             IWarehouseRepository warehouseRepository,
             ICompanyRepository companyRepository,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IPlatformAccountRepository platformAccountRepository,
+            IProductPlatformRepository productPlatformRepository,
+            IListingPricingService listingPricing)
         {
             _saleRepository = saleRepository;
             _unitOfWork = unitOfWork;
             _warehouseRepository = warehouseRepository;
             _companyRepository = companyRepository;
             _currentUser = currentUser;
+            _platformAccountRepository = platformAccountRepository;
+            _productPlatformRepository = productPlatformRepository;
+            _listingPricing = listingPricing;
         }
 
         public async Task<PagedResponse<SaleResponse>> GetAllAsync(
@@ -70,8 +80,22 @@ namespace FazSeller.Application.UseCases.Sales
                 .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
                 .ToList();
 
-            // Sale del almacén elegido; si no llega ninguno, del principal
-            var warehouse = request.WarehouseId is { } warehouseId
+            PlatformAccount? account = null;
+            if (request.PlatformAccountId is { } accountId)
+            {
+                account = await _platformAccountRepository.GetByIdAsync(accountId, companyId, ct)
+                    ?? throw new NotFoundException($"La cuenta de plataforma con ID {accountId} no fue encontrada.");
+
+                if (!account.IsActive)
+                    throw new ConflictException($"La cuenta de plataforma '{account.Name}' está inactiva.");
+
+                if (Sale.NormalizeOrderNumber(request.PlatformOrderNumber) is { } orderNumber
+                    && await _saleRepository.PlatformOrderExistsAsync(companyId, account.Id, orderNumber, ct))
+                    throw new ConflictException($"La orden '{orderNumber}' ya está registrada en '{account.Name}'.");
+            }
+
+            // Sale del almacén elegido; si no llega ninguno, del de la cuenta o del principal
+            var warehouse = (request.WarehouseId ?? account?.WarehouseId) is { } warehouseId
                 ? await _warehouseRepository.GetByIdAsync(warehouseId, companyId, ct)
                 : await _warehouseRepository.GetDefaultAsync(companyId, ct);
 
@@ -86,6 +110,8 @@ namespace FazSeller.Application.UseCases.Sales
 
             var productsById = products.ToDictionary(p => p.Id);
 
+            var prices = await GetPricesAsync(companyId, account, products, ct);
+
             foreach (var line in lines)
             {
                 var product = productsById[line.ProductId];
@@ -94,8 +120,10 @@ namespace FazSeller.Application.UseCases.Sales
                 if (!product.IsActive)
                     throw new ConflictException($"El producto '{name}' está inactivo.");
 
-                if (product.Price is null)
-                    throw new ConflictException($"El producto '{name}' no tiene precio de venta.");
+                if (prices[product.Id] is null)
+                    throw new ConflictException(account is null
+                        ? $"El producto '{name}' no tiene precio de venta."
+                        : $"El producto '{name}' no está publicado con precio en '{account.Name}'.");
 
                 // Se valida el stock del almacén, no el total
                 var available = product.Stocks
@@ -107,13 +135,24 @@ namespace FazSeller.Application.UseCases.Sales
             }
 
             // La venta se arma y valida completa antes de tocar la base de datos
-            var sale = Sale.Create(companyId, warehouse.Id, request.CustomerId, notes: request.Notes);
+            var sale = Sale.Create(companyId, warehouse.Id, request.CustomerId, notes: request.Notes,
+                platformAccountId: account?.Id, platformOrderNumber: request.PlatformOrderNumber);
+
+            // El costo y la comisión se copian a la venta: si cambian después, su ganancia no se altera
+            var rules = account is null ? null : await _listingPricing.GetRulesAsync(companyId, [account.Id], ct);
 
             foreach (var line in lines)
-                sale.AddItem(line.ProductId, line.Quantity, productsById[line.ProductId].Price!.Value);
+            {
+                var product = productsById[line.ProductId];
+                sale.AddItem(line.ProductId, line.Quantity, prices[line.ProductId]!.Value, product.Cost,
+                    rules?.Resolve(account!, product.CategoryId).CommissionPercent);
+            }
 
             if (request.Discount > 0)
                 sale.ApplyDiscount(request.Discount);
+
+            if (account is not null)
+                sale.CalculatePlatformFees(account.FixedCost);
 
             foreach (var payment in request.Payments)
                 sale.AddPayment(payment.Method, payment.Amount, payment.Reference);
@@ -142,10 +181,31 @@ namespace FazSeller.Application.UseCases.Sales
                     _saleRepository.AddStockMovement(movement);
                 }
 
+                // Paso 3: actualiza el stock a publicar en las plataformas.
+                await _listingPricing.RefreshByProductsAsync(
+                    companyId, productsById.Keys, $"Venta {sale.Code}", ct);
+
                 await _unitOfWork.SaveChangesAsync(ct);
             }, ct);
 
             return await ToResponseAsync(await FindAsync(sale.Id, companyId, ct), ct);
+        }
+
+        public async Task<SaleResponse> AdjustPlatformFeesAsync(
+            long id, long companyId, AdjustPlatformFeesRequest request, CancellationToken ct = default)
+        {
+            if (request.Commission is not { } commission || request.FixedCost is not { } fixedCost)
+                throw new ArgumentException("Indica la comisión y el costo fijo; usa 0 si no hubo cobro.");
+
+            var sale = await FindAsync(id, companyId, ct);
+
+            if (sale.Status != SaleStatus.Completed)
+                throw new ConflictException("Solo se puede corregir una venta completada.");
+
+            sale.AdjustPlatformFees(commission, fixedCost);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return await ToResponseAsync(sale, ct);
         }
 
         public async Task<SaleResponse> CancelAsync(long id, long companyId, CancelSaleRequest request, CancellationToken ct = default)
@@ -202,10 +262,28 @@ namespace FazSeller.Application.UseCases.Sales
                 _saleRepository.AddStockMovement(movement);
             }
 
+            await _listingPricing.RefreshByProductsAsync(
+                companyId, productsById.Keys, $"Venta anulada {sale.Code}", ct);
+
             // Un solo SaveChanges: nota de crédito, estado de la venta y stock en una operación atómica
             await _unitOfWork.SaveChangesAsync(ct);
 
             return await ToResponseAsync(await FindAsync(sale.Id, companyId, ct), ct);
+        }
+
+        // Venta directa: precio del producto. Venta en plataforma: el último precio publicado,
+        // que es el que vio el comprador, aunque ya haya otro pendiente de publicar.
+        private async Task<Dictionary<long, decimal?>> GetPricesAsync(
+            long companyId, PlatformAccount? account, List<Product> products, CancellationToken ct)
+        {
+            if (account is null) return products.ToDictionary(p => p.Id, p => p.Price);
+
+            var listings = (await _productPlatformRepository.GetByAccountAndProductIdsAsync(
+                    account.Id, companyId, products.Select(p => p.Id), ct))
+                .Where(l => l.IsActive)
+                .ToDictionary(l => l.ProductId, l => l.SentPrice ?? l.CurrentPrice);
+
+            return products.ToDictionary(p => p.Id, p => listings.GetValueOrDefault(p.Id));
         }
 
         private async Task<Sale> FindAsync(long id, long companyId, CancellationToken ct) =>
@@ -238,13 +316,33 @@ namespace FazSeller.Application.UseCases.Sales
                 s.Subtotal, s.Discount, s.Total, s.AmountPaid, s.ChangeGiven,
                 s.Notes, s.Status.ToString(), s.CreatedAt,
                 s.Items.Select(i => new SaleItemResponse(
-                    i.ProductId, i.Product.Sku, i.Product.Name, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
+                    i.ProductId, i.Product.Sku, i.Product.Name, i.Quantity, i.UnitPrice, i.LineTotal,
+                    i.UnitCost, i.CommissionPercent)).ToList(),
                 s.Payments.Select(p => new SalePaymentResponse(
                     p.Method.ToString(), p.Amount, p.Reference)).ToList(),
                 s.Documents.Select(d => new SaleDocumentResponse(
                     d.Id, d.Type.ToString(), d.DocumentNumber, d.CustomerDocumentNumber,
                     d.IssuedAt, d.TaxableBase, d.Igv, d.Total,
                     d.Status.ToString(), d.ReferenceDocumentId, d.Reason)).ToList(), s.CreatedByUserId, s.UpdatedByUserId,
-                s.CancelledByUserId, s.CancelledAt, s.CancelReason);
+                s.CancelledByUserId, s.CancelledAt, s.CancelReason,
+                PlatformAccountId: s.PlatformAccountId, PlatformAccountName: s.PlatformAccount?.Name,
+                PlatformOrderNumber: s.PlatformOrderNumber,
+                Profit: MapProfit(s));
+
+        private static SaleProfitResponse MapProfit(Sale s)
+        {
+            var issue = s.Status == SaleStatus.Cancelled ? "La venta fue anulada."
+                : s.ItemsCost is null ? "Sin costo: falta el costo de algún producto al momento de vender."
+                : s.PlatformAccountId is not null && s.PlatformCommission is null
+                    ? "Falta la comisión: la cuenta no tenía una regla al vender."
+                : null;
+
+            return new SaleProfitResponse(
+                s.ItemsCost, s.PlatformCommission, s.PlatformFixedCost, s.Profit,
+                s.Profit is { } profit && s.Total > 0
+                    ? Math.Round(profit * 100 / s.Total, 2, MidpointRounding.AwayFromZero)
+                    : null,
+                issue);
+        }
     }
 }

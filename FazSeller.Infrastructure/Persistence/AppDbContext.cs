@@ -17,6 +17,7 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<Company> Companies => Set<Company>();
         public DbSet<Platform> Platforms => Set<Platform>();
         public DbSet<PlatformAccount> PlatformAccounts => Set<PlatformAccount>();
+        public DbSet<PlatformPricingRule> PlatformPricingRules => Set<PlatformPricingRule>();
         public DbSet<Product> Products => Set<Product>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<SkuRule> SkuRules => Set<SkuRule>();

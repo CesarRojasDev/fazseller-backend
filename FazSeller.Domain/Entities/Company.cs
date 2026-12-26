@@ -143,7 +143,7 @@ namespace FazSeller.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
-        private static bool IsValidRuc(string? ruc)
+        internal static bool IsValidRuc(string? ruc)
         {
             if (string.IsNullOrWhiteSpace(ruc)) return false;
 

@@ -8,8 +8,9 @@ namespace FazSeller.Application.DTOs
         string Sku,
         string? PlatformSku,
         decimal? Price,
-        int? Stock,
+        int? StockLimit,
         bool? IsActive,
+        string? ListingUrl,
         string? ParseError
     );
 

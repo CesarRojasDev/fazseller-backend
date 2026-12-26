@@ -79,18 +79,44 @@ namespace FazSeller.Api.Controllers
             return Ok(productPlatform);
         }
 
-        [HttpPatch("{id:long}/stock")]
-        public async Task<IActionResult> UpdateStock(long id, [FromBody] UpdateStockRequest request, CancellationToken ct)
+        // Vuelve a calcular el precio con el costo y las reglas de la cuenta
+        [HttpPatch("{id:long}/automatic-price")]
+        public async Task<IActionResult> UseAutomaticPrice(long id, CancellationToken ct)
         {
-            var productPlatform = await _productPlatformUseCases.UpdateStockAsync(id, _currentUser.CompanyId, request, ct);
+            var productPlatform = await _productPlatformUseCases.UseAutomaticPriceAsync(id, _currentUser.CompanyId, ct);
             return Ok(productPlatform);
         }
 
-        [HttpPatch("{id:long}/price-and-stock")]
-        public async Task<IActionResult> UpdatePriceAndStock(long id, [FromBody] UpdatePriceAndStockRequest request, CancellationToken ct)
+        // Tope de stock a publicar; null = todo el stock del almacén
+        [HttpPatch("{id:long}/stock-limit")]
+        public async Task<IActionResult> ChangeStockLimit(long id, [FromBody] UpdateStockLimitRequest request, CancellationToken ct)
         {
-            var productPlatform = await _productPlatformUseCases.UpdatePriceAndStockAsync(id, _currentUser.CompanyId, request, ct);
+            var productPlatform = await _productPlatformUseCases.ChangeStockLimitAsync(id, _currentUser.CompanyId, request, ct);
             return Ok(productPlatform);
+        }
+
+        [HttpPatch("{id:long}/listing-url")]
+        public async Task<IActionResult> ChangeListingUrl(long id, [FromBody] ChangeListingUrlRequest request, CancellationToken ct)
+        {
+            var productPlatform = await _productPlatformUseCases.ChangeListingUrlAsync(id, _currentUser.CompanyId, request, ct);
+            return Ok(productPlatform);
+        }
+
+        // Precio y ganancia antes de publicar. Sin price, usa el precio automático.
+        [HttpGet("price-preview")]
+        public async Task<IActionResult> PreviewPrice(
+            [FromQuery] long productId, [FromQuery] long platformAccountId, [FromQuery] decimal? price, CancellationToken ct)
+        {
+            var result = await _productPlatformUseCases.PreviewPriceAsync(
+                productId, platformAccountId, price, _currentUser.CompanyId, ct);
+            return Ok(result);
+        }
+
+        [HttpGet("{id:long}/price-history")]
+        public async Task<IActionResult> GetPriceHistory(long id, CancellationToken ct)
+        {
+            var result = await _productPlatformUseCases.GetPriceHistoryAsync(id, _currentUser.CompanyId, ct);
+            return Ok(result);
         }
 
         [HttpPatch("{id:long}/mark-synced")]

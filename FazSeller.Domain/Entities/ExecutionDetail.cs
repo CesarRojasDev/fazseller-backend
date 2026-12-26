@@ -19,5 +19,14 @@ namespace FazSeller.Domain.Entities
         public ProductPlatform ProductPlatform { get; private set; } = null!;
 
         private ExecutionDetail() { }
+
+        internal static ExecutionDetail PriceChanged(ProductPlatform listing, decimal? previousPrice) =>
+            new()
+            {
+                ProductPlatform = listing,
+                PreviousPrice = previousPrice,
+                NewPrice = listing.CurrentPrice,
+                Status = ExecutionDetailStatus.Updated
+            };
     }
 }

@@ -50,6 +50,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Create([FromBody] CreatePlatformRequest request, CancellationToken ct)
         {
             var platform = await _platformUseCases.CreateAsync(request, ct);
@@ -61,6 +62,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Update(long id, [FromBody] UpdatePlatformRequest request, CancellationToken ct)
         {
             var platform = await _platformUseCases.UpdateAsync(id, request, ct);
@@ -69,6 +71,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPatch("{id:long}/deactivate")]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Deactivate(long id, CancellationToken ct)
         {
             await _platformUseCases.DeactivateAsync(id, ct);
@@ -77,6 +80,7 @@ namespace FazSeller.Api.Controllers
         }
 
         [HttpPatch("{id:long}/activate")]
+        [Authorize(Roles = "PlatformAdmin")]
         public async Task<IActionResult> Activate(long id, CancellationToken ct)
         {
             await _platformUseCases.ActivateAsync(id, ct);

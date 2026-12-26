@@ -2,6 +2,7 @@
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Domain.Entities;
 
 namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
@@ -12,6 +13,7 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
         private readonly IPlatformAccountRepository _platformAccountRepository;
         private readonly IProductPlatformRepository _productPlatformRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IListingPricingService _listingPricing;
         private readonly IExcelProductPlatformImportReader _reader;
 
         public ImportProductPlatformsUseCase(
@@ -19,13 +21,15 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
             IPlatformAccountRepository platformAccountRepository,
             IProductPlatformRepository productPlatformRepository,
             IUnitOfWork unitOfWork,
-            IExcelProductPlatformImportReader reader)
+            IExcelProductPlatformImportReader reader,
+            IListingPricingService listingPricing)
         {
             _productRepository = productRepository;
             _platformAccountRepository = platformAccountRepository;
             _productPlatformRepository = productPlatformRepository;
             _unitOfWork = unitOfWork;
             _reader = reader;
+            _listingPricing = listingPricing;
         }
 
         public async Task<ImportProductPlatformsResponse> ExecuteAsync(ImportProductPlatformsRequest request, CancellationToken ct = default)
@@ -46,6 +50,9 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
             var created = 0;
             var updated = 0;
             var skipped = 0;
+
+            var touched = new List<ProductPlatform>();
+            var fixedPrices = new List<(ProductPlatform Listing, decimal? PreviousPrice)>();
 
             var seenSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -91,9 +98,9 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
                         continue;
                     }
 
-                    if (row.Stock < 0)
+                    if (row.StockLimit < 0)
                     {
-                        errors.Add(new ProductImportErrorDto(row.RowNumber, "El stock no puede ser negativo."));
+                        errors.Add(new ProductImportErrorDto(row.RowNumber, "El tope de stock no puede ser negativo."));
                         skipped++;
                         continue;
                     }
@@ -114,22 +121,28 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
 
                     if (existingByProductId.TryGetValue(productFound.Id, out var productPlatform))
                     {
-                        // Celda vacía = no cambiar
+                        // Celda vacía = no cambiar. El enlace va primero porque puede ser inválido.
+                        if (row.ListingUrl is not null)
+                            productPlatform.ChangeListingUrl(row.ListingUrl);
+
                         if (row.PlatformSku is not null)
                             productPlatform.ChangePlatformSku(row.PlatformSku);
 
                         if (row.Price.HasValue)
-                            productPlatform.UpdatePrice(row.Price);
+                        {
+                            fixedPrices.Add((productPlatform, productPlatform.CurrentPrice));
+                            productPlatform.SetFixedPrice(row.Price);
+                        }
 
-                        if (row.Stock.HasValue)
-                            productPlatform.UpdateStock(row.Stock);
+                        if (row.StockLimit.HasValue)
+                            productPlatform.ChangeStockLimit(row.StockLimit);
 
                         if (row.IsActive is true && !productPlatform.IsActive)
                             productPlatform.Activate();
                         else if (row.IsActive is false && productPlatform.IsActive)
                             productPlatform.Deactivate();
 
-                        _productPlatformRepository.Update(productPlatform);
+                        touched.Add(productPlatform);
                         updated++;
                     }
                     else
@@ -139,12 +152,16 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
                             account.Id,
                             row.PlatformSku,
                             row.Price,
-                            row.Stock);
+                            row.StockLimit,
+                            row.ListingUrl);
 
                         if (row.IsActive is false)
                             newProductPlatform.Deactivate();
 
                         _productPlatformRepository.Add(newProductPlatform);
+                        touched.Add(newProductPlatform);
+                        if (row.Price.HasValue)
+                            fixedPrices.Add((newProductPlatform, null));
                         created++;
                     }
                 }
@@ -155,6 +172,9 @@ namespace FazSeller.Application.UseCases.Imports.ProductPlatforms
                 }
             }
 
+            const string reason = "Importación de Excel";
+            _listingPricing.RecordPriceChanges(request.CompanyId, fixedPrices, reason);
+            await _listingPricing.RefreshAsync(request.CompanyId, touched, reason, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
             return new ImportProductPlatformsResponse(

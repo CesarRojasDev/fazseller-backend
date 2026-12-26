@@ -4,7 +4,7 @@ using FazSeller.Domain.Enums;
 
 namespace FazSeller.Domain.Entities
 {
-    public class Execution : EntityBase
+    public class Execution : AuditableEntity
     {
         public long CompanyId { get; private set; }
         public long? PlatformAccountId { get; private set; }
@@ -31,6 +31,22 @@ namespace FazSeller.Domain.Entities
                 Type = type,
                 Status = ExecutionStatus.Pending
             };
+        }
+
+        // Deja registrado qué precios cambiaron, por qué y quién hizo el cambio
+        public static Execution RecordPriceChanges(long companyId, long platformAccountId, string reason,
+            IReadOnlyCollection<(ProductPlatform Listing, decimal? PreviousPrice)> changes)
+        {
+            var execution = Create(companyId, platformAccountId, ExecutionType.PriceChange);
+            execution.Start();
+
+            foreach (var (listing, previousPrice) in changes)
+                execution.Details.Add(ExecutionDetail.PriceChanged(listing, previousPrice));
+
+            execution.UpdateCounters(successful: changes.Count, failed: 0, unchanged: 0);
+            execution.MarkAsCompleted();
+            execution.Message = reason;
+            return execution;
         }
 
         public void Start()

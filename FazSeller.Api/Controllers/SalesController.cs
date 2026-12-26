@@ -41,6 +41,15 @@ namespace FazSeller.Api.Controllers
             return CreatedAtAction(nameof(GetById), new { id = sale.Id }, sale);
         }
 
+        // Comisión y costo fijo que cobró la plataforma, si no coinciden con los calculados
+        [HttpPatch("{id:long}/platform-fees")]
+        [Authorize(Roles = "Owner,Admin")]
+        public async Task<IActionResult> AdjustPlatformFees(long id, [FromBody] AdjustPlatformFeesRequest request, CancellationToken ct)
+        {
+            var sale = await _saleUseCases.AdjustPlatformFeesAsync(id, _currentUser.CompanyId, request, ct);
+            return Ok(sale);
+        }
+
         [HttpPost("{id:long}/cancel")]
         public async Task<IActionResult> Cancel(long id, [FromBody] CancelSaleRequest request, CancellationToken ct)
         {

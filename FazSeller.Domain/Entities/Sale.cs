@@ -7,6 +7,8 @@ namespace FazSeller.Domain.Entities
     // Los comprobantes fiscales viven en SaleDocument (1 venta -> N comprobantes).
     public class Sale : AuditableEntity
     {
+        private const int MaxOrderNumberLength = 60;
+
         private readonly List<SaleItem> _items = new();
         private readonly List<SalePayment> _payments = new();
         private readonly List<SaleDocument> _documents = new();
@@ -14,6 +16,8 @@ namespace FazSeller.Domain.Entities
         public string Code => $"VTA-{Id:D6}";  // código de la compra, no se guarda en la BD
         public long CompanyId { get; private set; }
         public long WarehouseId { get; private set; }      // de dónde sale la mercadería
+        public long? PlatformAccountId { get; private set; } // null = venta directa (tienda o POS)
+        public string? PlatformOrderNumber { get; private set; } // número de orden que da la plataforma
         public long? CustomerId { get; private set; }       // null = Cliente general
         public long? ParentSaleId { get; private set; }     // venta original (cambios de producto)
         public long? CashSessionId { get; private set; }    // sesión de caja (módulo futuro)
@@ -21,6 +25,8 @@ namespace FazSeller.Domain.Entities
         public decimal Subtotal { get; private set; }       // suma de líneas (incluye IGV)
         public decimal Discount { get; private set; }
         public decimal Total { get; private set; }
+        public decimal? PlatformCommission { get; private set; } // null = tienda o sin regla de comisión
+        public decimal? PlatformFixedCost { get; private set; }  // costo fijo de la cuenta, una vez por venta
         public decimal AmountPaid { get; private set; }     // suma de pagos recibidos
         public decimal ChangeGiven { get; private set; }    // vuelto (solo sale del efectivo)
         public string? Notes { get; private set; }
@@ -28,6 +34,20 @@ namespace FazSeller.Domain.Entities
         public DateTime? CancelledAt { get; private set; }
         public string? CancelReason { get; private set; }
         public SaleStatus Status { get; private set; } = SaleStatus.Draft;
+        public PlatformAccount? PlatformAccount { get; private set; }
+
+        // Null si a algún producto le faltaba el costo al vender
+        public decimal? ItemsCost => _items.All(i => i.UnitCost is not null)
+            ? _items.Sum(i => i.Quantity * i.UnitCost!.Value)
+            : null;
+
+        // Lo que queda después de costo, comisión y costo fijo. Null si falta un dato o se anuló.
+        public decimal? Profit =>
+            Status != SaleStatus.Completed || ItemsCost is not { } cost ? null
+            : PlatformAccountId is null ? Total - cost
+            : PlatformCommission is { } commission ? Total - cost - commission - (PlatformFixedCost ?? 0)
+            : null;
+
         public IReadOnlyCollection<SaleItem> Items => _items;
         public IReadOnlyCollection<SalePayment> Payments => _payments;
         public IReadOnlyCollection<SaleDocument> Documents => _documents;
@@ -40,17 +60,30 @@ namespace FazSeller.Domain.Entities
             long? customerId,
             long? parentSaleId = null,
             string? notes = null,
-            long? cashSessionId = null)
+            long? cashSessionId = null,
+            long? platformAccountId = null,
+            string? platformOrderNumber = null)
         {
+            platformOrderNumber = NormalizeOrderNumber(platformOrderNumber);
+
             if (companyId <= 0) throw new ArgumentException("El CompanyId es inválido.");
             if (warehouseId <= 0) throw new ArgumentException("El almacén es inválido.");
             if (customerId is <= 0) throw new ArgumentException("El cliente es inválido.");
+            if (platformAccountId is <= 0) throw new ArgumentException("La cuenta de plataforma es inválida.");
+            if (platformAccountId is not null && platformOrderNumber is null)
+                throw new ArgumentException("El número de orden de la plataforma es obligatorio.");
+            if (platformAccountId is null && platformOrderNumber is not null)
+                throw new ArgumentException("El número de orden solo se usa en ventas de plataforma.");
+            if (platformOrderNumber?.Length > MaxOrderNumberLength)
+                throw new ArgumentException($"El número de orden no puede superar los {MaxOrderNumberLength} caracteres.");
             if (parentSaleId is <= 0) throw new ArgumentException("La venta de origen es inválida.");
 
             return new Sale
             {
                 CompanyId = companyId,
                 WarehouseId = warehouseId,
+                PlatformAccountId = platformAccountId,
+                PlatformOrderNumber = platformOrderNumber,
                 CustomerId = customerId,
                 ParentSaleId = parentSaleId,
                 CashSessionId = cashSessionId,
@@ -60,10 +93,14 @@ namespace FazSeller.Domain.Entities
             };
         }
 
-        public void AddItem(long productId, int quantity, decimal unitPrice)
+        public static string? NormalizeOrderNumber(string? number) =>
+            string.IsNullOrWhiteSpace(number) ? null : number.Trim().ToUpperInvariant();
+
+        public void AddItem(long productId, int quantity, decimal unitPrice,
+            decimal? unitCost = null, decimal? commissionPercent = null)
         {
             EnsureDraft();
-            _items.Add(SaleItem.Create(productId, quantity, Round(unitPrice)));
+            _items.Add(SaleItem.Create(productId, quantity, Round(unitPrice), unitCost, commissionPercent));
             Recalculate();
         }
 
@@ -76,6 +113,35 @@ namespace FazSeller.Domain.Entities
 
             Discount = Round(discount);
             Recalculate();
+        }
+
+        // Llamar después del descuento: la comisión se cobra sobre lo que pagó el cliente
+        public void CalculatePlatformFees(decimal fixedCost)
+        {
+            EnsureDraft();
+            EnsurePlatformSale();
+            if (fixedCost < 0) throw new ArgumentException("El costo fijo no puede ser negativo.");
+
+            PlatformFixedCost = Round(fixedCost);
+            PlatformCommission =
+                _items.Any(i => i.CommissionPercent is null) ? null
+                : Subtotal == 0 ? 0
+                : Round(_items.Sum(i => i.LineTotal * i.CommissionPercent!.Value / 100) * Total / Subtotal);
+        }
+
+        // Cuando la plataforma cobró un monto distinto al calculado
+        public void AdjustPlatformFees(decimal commission, decimal fixedCost)
+        {
+            EnsurePlatformSale();
+            if (Status != SaleStatus.Completed)
+                throw new InvalidOperationException("Solo se puede corregir una venta completada.");
+            if (commission < 0 || commission > Total)
+                throw new ArgumentException("La comisión debe estar entre cero y el total de la venta.");
+            if (fixedCost < 0) throw new ArgumentException("El costo fijo no puede ser negativo.");
+
+            PlatformCommission = Round(commission);
+            PlatformFixedCost = Round(fixedCost);
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void AddPayment(PaymentMethod method, decimal amount, string? reference = null)
@@ -186,6 +252,12 @@ namespace FazSeller.Domain.Entities
         {
             Subtotal = _items.Sum(i => i.LineTotal);
             Total = Round(Subtotal - Discount);
+        }
+
+        private void EnsurePlatformSale()
+        {
+            if (PlatformAccountId is null)
+                throw new ArgumentException("La comisión solo se usa en ventas de plataforma.");
         }
 
         private void EnsureDraft()

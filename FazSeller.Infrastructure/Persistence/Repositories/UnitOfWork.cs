@@ -39,6 +39,10 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
                     "ix_sku_rules_company_id_prefix" => "Ese prefijo ya se usa en otra categoría o en la regla de la empresa.",
                     "ix_sku_rules_category_id" => "La categoría ya tiene una regla de SKU. Vuelve a cargarla.",
                     "ix_catalogs_company_id_name" => "Ya existe un catálogo con ese nombre.",
+                    "ix_product_platforms_product_id_platform_account_id" => "El producto ya está asociado a esta cuenta de plataforma.",
+                    "ix_platform_pricing_rules_platform_account_id_category_id" or
+                    "ix_platform_pricing_rules_platform_account_id_default" => "Otra persona acaba de guardar esta regla. Vuelve a cargarla.",
+                    "ix_sales_platform_account_id_platform_order_number" => "Esa orden ya está registrada en esta cuenta de plataforma.",
                     _ => null
                 }
                 : null;

@@ -21,6 +21,10 @@ namespace FazSeller.Application.IRepository
 
         Task<bool> SaleExistsAsync(long companyId, long saleId, CancellationToken ct = default);
 
+        // Las ventas anuladas no cuentan: su orden se puede registrar otra vez
+        Task<bool> PlatformOrderExistsAsync(
+            long companyId, long platformAccountId, string orderNumber, CancellationToken ct = default);
+
         void Add(Sale sale);
         void AddStockMovement(StockMovement movement);
     }

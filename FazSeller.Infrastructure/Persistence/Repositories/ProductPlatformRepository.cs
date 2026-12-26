@@ -20,6 +20,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public Task<ProductPlatform?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
             _db.ProductPlatforms
                 .Include(pp => pp.Product)
+                    .ThenInclude(p => p.Stocks)
                 .Include(pp => pp.PlatformAccount)
                 .FirstOrDefaultAsync(pp => pp.Id == id && pp.Product.CompanyId == companyId, ct);
 
@@ -47,6 +48,8 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             var totalItems = await query.CountAsync(ct);
 
             var items = await query
+                .Include(pp => pp.Product)
+                .Include(pp => pp.PlatformAccount)
                 .OrderBy(pp => pp.Product.Sku)
                 .ThenBy(pp => pp.Id)
                 .Skip((page - 1) * pageSize)
@@ -61,12 +64,16 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public async Task<IReadOnlyList<ProductPlatform>> GetByProductIdAsync(long productId, long companyId, CancellationToken ct = default) =>
             await _db.ProductPlatforms
                 .AsNoTracking()
+                .Include(pp => pp.Product)
+                .Include(pp => pp.PlatformAccount)
                 .Where(pp => pp.ProductId == productId && pp.Product.CompanyId == companyId)
                 .ToListAsync(ct);
 
         public async Task<IReadOnlyList<ProductPlatform>> GetByPlatformAccountIdAsync(long platformAccountId, long companyId, CancellationToken ct = default) =>
             await _db.ProductPlatforms
                 .AsNoTracking()
+                .Include(pp => pp.Product)
+                .Include(pp => pp.PlatformAccount)
                 .Where(pp => pp.PlatformAccountId == platformAccountId && pp.Product.CompanyId == companyId)
                 .ToListAsync(ct);
 
@@ -74,6 +81,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public async Task<IReadOnlyList<ProductPlatform>> GetPendingSyncAsync(long platformAccountId, long companyId, CancellationToken ct = default) =>
             await _db.ProductPlatforms
                 .Include(pp => pp.Product)
+                .Include(pp => pp.PlatformAccount)
                 .Where(pp => pp.PlatformAccountId == platformAccountId
                           && pp.Product.CompanyId == companyId
                           && pp.IsActive
@@ -81,6 +89,29 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
                               || pp.CurrentStock != pp.SentStock
                               || pp.Status == ProductPlatformStatus.Error))
                 .ToListAsync(ct);
+
+        // Con tracking, producto, stock y cuenta: para recalcular precio y stock
+        public async Task<IReadOnlyList<ProductPlatform>> GetActiveForRefreshAsync(
+            long companyId, IReadOnlyCollection<long>? productIds = null, long? platformAccountId = null,
+            bool onlyDefaultWarehouse = false, CancellationToken ct = default)
+        {
+            var query = _db.ProductPlatforms
+                .Include(pp => pp.Product)
+                    .ThenInclude(p => p.Stocks)
+                .Include(pp => pp.PlatformAccount)
+                .Where(pp => pp.Product.CompanyId == companyId && pp.IsActive);
+
+            if (productIds is not null)
+                query = query.Where(pp => productIds.Contains(pp.ProductId));
+
+            if (platformAccountId is not null)
+                query = query.Where(pp => pp.PlatformAccountId == platformAccountId);
+
+            if (onlyDefaultWarehouse)
+                query = query.Where(pp => pp.PlatformAccount.WarehouseId == null);
+
+            return await query.ToListAsync(ct);
+        }
 
         public async Task<IReadOnlyList<ProductPlatform>> GetByAccountAndProductIdsAsync(long platformAccountId, long companyId, IEnumerable<long> productIds, CancellationToken ct = default)
         {
@@ -97,6 +128,5 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             _db.ProductPlatforms.AnyAsync(pp => pp.ProductId == productId && pp.PlatformAccountId == platformAccountId, ct);
 
         public void Add(ProductPlatform productPlatform) => _db.ProductPlatforms.Add(productPlatform);
-        public void Update(ProductPlatform productPlatform) => _db.ProductPlatforms.Update(productPlatform);
     }
 }

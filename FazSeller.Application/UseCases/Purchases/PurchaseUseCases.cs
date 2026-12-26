@@ -2,6 +2,7 @@
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Domain.Entities;
 using FazSeller.Domain.Enums;
 
@@ -12,12 +13,15 @@ namespace FazSeller.Application.UseCases.Purchases
         private readonly IPurchaseRepository _purchaseRepository;
         private readonly ICurrentUserService _currentUser;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IListingPricingService _listingPricing;
 
-        public PurchaseUseCases(IPurchaseRepository purchaseRepository, ICurrentUserService currentUser, IUnitOfWork unitOfWork)
+        public PurchaseUseCases(IPurchaseRepository purchaseRepository, ICurrentUserService currentUser, IUnitOfWork unitOfWork,
+            IListingPricingService listingPricing)
         {
             _purchaseRepository = purchaseRepository;
             _currentUser = currentUser;
             _unitOfWork = unitOfWork;
+            _listingPricing = listingPricing;
         }
 
         public async Task<PagedResponse<PurchaseResponse>> GetAllAsync(
@@ -76,7 +80,7 @@ namespace FazSeller.Application.UseCases.Purchases
                 _purchaseRepository.Add(purchase);
                 await _unitOfWork.SaveChangesAsync(ct);
 
-                ApplyReceive(await FindAsync(purchase.Id, companyId, ct));
+                await ApplyReceiveAsync(await FindAsync(purchase.Id, companyId, ct), ct);
 
                 // 2do guardado: estado, stock, costo y movimientos
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -118,7 +122,7 @@ namespace FazSeller.Application.UseCases.Purchases
                 purchase.SetDocumentNumber(number);
             }
 
-            ApplyReceive(purchase);
+            await ApplyReceiveAsync(purchase, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
             return await ToResponseAsync(purchase, ct);
@@ -216,7 +220,7 @@ namespace FazSeller.Application.UseCases.Purchases
                 throw new ConflictException("Ya existe una compra con este documento para este proveedor.");
         }
 
-        private void ApplyReceive(Purchase purchase)
+        private async Task ApplyReceiveAsync(Purchase purchase, CancellationToken ct)
         {
             purchase.MarkAsReceived(_currentUser.UserId);
 
@@ -228,6 +232,11 @@ namespace FazSeller.Application.UseCases.Purchases
 
                 _purchaseRepository.AddStockMovement(movement);
             }
+
+            // La recepción cambia el costo y el stock de lo que está publicado en plataformas
+            await _listingPricing.RefreshByProductsAsync(
+                purchase.CompanyId, purchase.Items.Select(i => i.ProductId),
+                $"Compra recibida {purchase.Code}", ct);
         }
 
         private async Task<Purchase> FindAsync(long id, long companyId, CancellationToken ct) =>

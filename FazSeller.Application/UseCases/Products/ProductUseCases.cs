@@ -1,6 +1,7 @@
 ﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Application.UseCases.Skus;
 using FazSeller.Domain.Entities;
 using FazSeller.Domain.Enums;
@@ -12,6 +13,7 @@ namespace FazSeller.Application.UseCases.Products
         private readonly IProductRepository _productRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IListingPricingService _listingPricing;
         private readonly IWarehouseRepository _warehouseRepository;
         private readonly ICategoryRepository _categoryRepository;
         private readonly ISkuGenerator _skuGenerator;
@@ -22,7 +24,8 @@ namespace FazSeller.Application.UseCases.Products
             IUnitOfWork unitOfWork,
             IWarehouseRepository warehouseRepository,
             ICategoryRepository categoryRepository,
-            ISkuGenerator skuGenerator)
+            ISkuGenerator skuGenerator,
+            IListingPricingService listingPricing)
         {
             _productRepository = productRepository;
             _subscriptionRepository = subscriptionRepository;
@@ -30,6 +33,7 @@ namespace FazSeller.Application.UseCases.Products
             _warehouseRepository = warehouseRepository;
             _categoryRepository = categoryRepository;
             _skuGenerator = skuGenerator;
+            _listingPricing = listingPricing;
         }
 
         public async Task<PagedResponse<ProductResponse>> GetAllAsync(long companyId, ProductFilterRequest filter, CancellationToken ct = default)
@@ -145,12 +149,20 @@ namespace FazSeller.Application.UseCases.Products
                 && await _productRepository.ExistsBySkuAsync(companyId, sku, ct))
                 throw new ConflictException($"Ya existe un producto con el SKU '{sku}' en esta empresa.");
 
+            var (previousCost, previousCategoryId) = (product.Cost, product.CategoryId);
+
             if (request.CategoryId is { } categoryId && categoryId != product.CategoryId)
                 product.ChangeCategory((await FindActiveCategoryAsync(categoryId, companyId, ct)).Id);
 
             // aquí va
             product.Update(sku, request.Name, request.Description,
                 request.Price, request.Cost, request.ImageUrl, request.IsActive);
+
+            // El precio automático de sus publicaciones depende del costo y de la categoría
+            if (product.Cost != previousCost || product.CategoryId != previousCategoryId)
+                await _listingPricing.RefreshByProductsAsync(
+                    companyId, [product.Id],
+                    product.Cost != previousCost ? "Cambió el costo del producto" : "Cambió la categoría del producto", ct);
 
             await _unitOfWork.SaveChangesAsync(ct);
 

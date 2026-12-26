@@ -21,9 +21,11 @@ namespace FazSeller.Infrastructure.Imports.ProductPlatforms
 
                 var platformSku = row.Cell(2).GetString().Trim();
 
+                var listingUrl = row.Cell(6).GetString().Trim();
+
                 var errors = new List<string>();
                 var price = ReadDecimal(row.Cell(3), "Precio", errors);
-                var stock = ReadInt(row.Cell(4), "Stock", errors);
+                var stockLimit = ReadInt(row.Cell(4), "Tope de stock", errors);
                 var isActive = ReadBool(row.Cell(5), "Activo", errors);
 
                 yield return new ProductPlatformImportRowDto(
@@ -31,8 +33,9 @@ namespace FazSeller.Infrastructure.Imports.ProductPlatforms
                     Sku: sku,
                     PlatformSku: string.IsNullOrWhiteSpace(platformSku) ? null : platformSku,
                     Price: price,
-                    Stock: stock,
+                    StockLimit: stockLimit,
                     IsActive: isActive,
+                    ListingUrl: string.IsNullOrWhiteSpace(listingUrl) ? null : listingUrl,
                     ParseError: errors.Count == 0 ? null : string.Join(" ", errors)
                 );
             }

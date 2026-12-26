@@ -10,6 +10,7 @@ using FazSeller.Application.UseCases.Imports.ProductPlatforms;
 using FazSeller.Application.UseCases.Imports.Products;
 using FazSeller.Application.UseCases.Planes;
 using FazSeller.Application.UseCases.PlatformAccounts;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Application.UseCases.Platforms;
 using FazSeller.Application.UseCases.Products;
 using FazSeller.Application.UseCases.ProductsPlaform;
@@ -112,6 +113,8 @@ builder.Services.AddScoped<IWarehouseRepository, WarehouseRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<ISkuRuleRepository, SkuRuleRepository>();
 builder.Services.AddScoped<ICatalogRepository, CatalogRepository>();
+builder.Services.AddScoped<IPlatformPricingRuleRepository, PlatformPricingRuleRepository>();
+builder.Services.AddScoped<IExecutionRepository, ExecutionRepository>();
 
 // ============================================================
 // SERVICIOS DE SEGURIDAD (Hash + JWT)
@@ -152,6 +155,8 @@ builder.Services.AddScoped<ICategoryUseCases, CategoryUseCases>();
 builder.Services.AddScoped<ISkuRuleUseCases, SkuRuleUseCases>();
 builder.Services.AddScoped<ISkuGenerator, SkuGenerator>();
 builder.Services.AddScoped<ICatalogUseCases, CatalogUseCases>();
+builder.Services.AddScoped<IListingPricingService, ListingPricingService>();
+builder.Services.AddScoped<IPlatformPricingRuleUseCases, PlatformPricingRuleUseCases>();
 
 // ============================================================
 // MANEJO GLOBAL DE EXCEPCIONES

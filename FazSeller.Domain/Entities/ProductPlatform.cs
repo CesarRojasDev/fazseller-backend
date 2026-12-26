@@ -5,12 +5,17 @@ namespace FazSeller.Domain.Entities
 {
     public class ProductPlatform : EntityBase
     {
+        private const int MaxUrlLength = 500;
+
         public long ProductId { get; private set; }
         public long PlatformAccountId { get; private set; }
         public string? PlatformSku { get; private set; }
-        public decimal? CurrentPrice { get; private set; }
+        public string? ListingUrl { get; private set; }
+        public ListingPriceMode PriceMode { get; private set; } = ListingPriceMode.Fixed;
+        public int? StockLimit { get; private set; }        // tope a publicar; null = todo el stock del almacén
+        public decimal? CurrentPrice { get; private set; }  // el que debería tener la publicación
         public int? CurrentStock { get; private set; }
-        public decimal? SentPrice { get; private set; }
+        public decimal? SentPrice { get; private set; }     // el último publicado en la plataforma
         public int? SentStock { get; private set; }
         public ProductPlatformStatus Status { get; private set; } = ProductPlatformStatus.Pending;
         public bool IsActive { get; private set; } = true;
@@ -27,23 +32,26 @@ namespace FazSeller.Domain.Entities
             long platformAccountId,
             string? platformSku,
             decimal? currentPrice,
-            int? currentStock)
+            int? stockLimit)
         {
             ProductId = productId;
             PlatformAccountId = platformAccountId;
             PlatformSku = platformSku;
             CurrentPrice = currentPrice;
-            CurrentStock = currentStock;
+            PriceMode = currentPrice is null ? ListingPriceMode.Automatic : ListingPriceMode.Fixed;
+            StockLimit = stockLimit;
             LastUpdatedAt = DateTime.UtcNow;
             CreatedAt = DateTime.UtcNow;
         }
 
+        // Sin precio, la publicación queda en automático
         public static ProductPlatform Create(
             long productId,
             long platformAccountId,
             string? platformSku = null,
             decimal? currentPrice = null,
-            int? currentStock = null)
+            int? stockLimit = null,
+            string? listingUrl = null)
         {
             if (productId <= 0)
                 throw new ArgumentException("El ProductId es inválido.");
@@ -52,14 +60,17 @@ namespace FazSeller.Domain.Entities
                 throw new ArgumentException("El PlatformAccountId es inválido.");
 
             ValidatePrice(currentPrice);
-            ValidateStock(currentStock);
+            ValidateStock(stockLimit);
 
-            return new ProductPlatform(
+            var listing = new ProductPlatform(
                 productId,
                 platformAccountId,
                 platformSku?.Trim(),
                 currentPrice,
-                currentStock);
+                stockLimit);
+            listing.ChangeListingUrl(listingUrl);
+            listing.UpdatedAt = null;
+            return listing;
         }
 
         public void ChangePlatformSku(string? platformSku)
@@ -67,6 +78,47 @@ namespace FazSeller.Domain.Entities
             PlatformSku = platformSku?.Trim();
             UpdatedAt = DateTime.UtcNow;
         }
+
+        public void ChangeListingUrl(string? listingUrl)
+        {
+            listingUrl = string.IsNullOrWhiteSpace(listingUrl) ? null : listingUrl.Trim();
+
+            if (listingUrl is not null
+                && (listingUrl.Length > MaxUrlLength
+                    || !Uri.TryCreate(listingUrl, UriKind.Absolute, out var uri)
+                    || uri.Scheme is not ("http" or "https")))
+                throw new ArgumentException("El enlace debe ser una dirección web válida (https://...).");
+
+            ListingUrl = listingUrl;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void SetFixedPrice(decimal? price)
+        {
+            if (price is null) throw new ArgumentException("El precio es obligatorio.");
+
+            UpdatePrice(price);
+            PriceMode = ListingPriceMode.Fixed;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // El precio se calcula aparte, con el costo y las reglas de la cuenta
+        public void UseAutomaticPrice()
+        {
+            PriceMode = ListingPriceMode.Automatic;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void ChangeStockLimit(int? stockLimit)
+        {
+            ValidateStock(stockLimit);
+            StockLimit = stockLimit;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // Se publica el menor entre el stock del almacén y el tope
+        public void RefreshStock(int warehouseStock) =>
+            UpdateStock(StockLimit is { } limit ? Math.Min(warehouseStock, limit) : warehouseStock);
 
         public void UpdatePrice(decimal? price)
         {
@@ -88,21 +140,11 @@ namespace FazSeller.Domain.Entities
             RegisterChange();
         }
 
-        public void UpdatePriceAndStock(decimal? price, int? stock)
-        {
-            ValidatePrice(price);
-            ValidateStock(stock);
-
-            CurrentPrice = price;
-            CurrentStock = stock;
-            RegisterChange();
-        }
-
         public void MarkAsSynced(decimal? sentPrice, int? sentStock)
         {
             SentPrice = sentPrice;
             SentStock = sentStock;
-            Status = ProductPlatformStatus.Ok;
+            Status = HasPendingChanges ? ProductPlatformStatus.Pending : ProductPlatformStatus.Ok;
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -135,6 +177,8 @@ namespace FazSeller.Domain.Entities
         {
             if (HasPendingChanges)
                 Status = ProductPlatformStatus.Pending;
+            else if (Status == ProductPlatformStatus.Pending)
+                Status = ProductPlatformStatus.Ok;   // volvió a lo que ya estaba publicado
 
             LastUpdatedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;

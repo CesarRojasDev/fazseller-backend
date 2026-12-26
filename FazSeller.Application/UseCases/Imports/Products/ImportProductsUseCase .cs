@@ -3,6 +3,7 @@ using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Application.UseCases.Skus;
 using FazSeller.Domain.Entities;
 
@@ -13,6 +14,7 @@ namespace FazSeller.Application.UseCases.Imports.Products
         private readonly IProductRepository _productRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IListingPricingService _listingPricing;
         private readonly IExcelProductImportReader _reader;
         private readonly ICategoryRepository _categoryRepository;
         private readonly ISkuGenerator _skuGenerator;
@@ -23,7 +25,8 @@ namespace FazSeller.Application.UseCases.Imports.Products
             IUnitOfWork unitOfWork,
             IExcelProductImportReader reader,
             ICategoryRepository categoryRepository,
-            ISkuGenerator skuGenerator)
+            ISkuGenerator skuGenerator,
+            IListingPricingService listingPricing)
         {
             _productRepository = productRepository;
             _subscriptionRepository = subscriptionRepository;
@@ -31,6 +34,7 @@ namespace FazSeller.Application.UseCases.Imports.Products
             _reader = reader;
             _categoryRepository = categoryRepository;
             _skuGenerator = skuGenerator;
+            _listingPricing = listingPricing;
         }
 
         public async Task<ImportProductsResponse> ExecuteAsync(ImportProductsRequest request, CancellationToken ct = default)
@@ -62,6 +66,7 @@ namespace FazSeller.Application.UseCases.Imports.Products
             var defaultCategory = categories.First(c => c.IsDefault);
 
             // Filas sin SKU: se generan al final, cuando ya se conocen todos los SKU del archivo
+            var movedProductIds = new List<long>();   // cambiaron de categoría
             var rowsWithoutSku = new List<(ProductImportRowDto Row, Category Category)>();
 
             foreach (var row in rows)
@@ -91,7 +96,11 @@ namespace FazSeller.Application.UseCases.Imports.Products
                         else existing.Deactivate();
 
                         // Sin categoría en el archivo, conserva la que ya tiene
-                        if (category is not null) existing.ChangeCategory(category.Id);
+                        if (category is not null && category.Id != existing.CategoryId)
+                        {
+                            existing.ChangeCategory(category.Id);
+                            movedProductIds.Add(existing.Id);
+                        }
 
                         _productRepository.Update(existing);
                         updated++;
@@ -130,6 +139,9 @@ namespace FazSeller.Application.UseCases.Imports.Products
             await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
                 created += await AddWithGeneratedSkuAsync(request.CompanyId, rowsWithoutSku, seenSkus, ct);
+                if (movedProductIds.Count > 0)
+                    await _listingPricing.RefreshByProductsAsync(
+                        request.CompanyId, movedProductIds, "Cambió la categoría del producto", ct);
                 await _unitOfWork.SaveChangesAsync(ct);
             }, ct);
 

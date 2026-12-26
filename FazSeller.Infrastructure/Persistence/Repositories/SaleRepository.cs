@@ -1,6 +1,7 @@
 ﻿using FazSeller.Application.DTOs;
 using FazSeller.Application.IRepository;
 using FazSeller.Domain.Entities;
+using FazSeller.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace FazSeller.Infrastructure.Persistence.Repositories
@@ -21,6 +22,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             _db.Set<Sale>()
                 .Include(s => s.Items).ThenInclude(i => i.Product)
                 .Include(s => s.Payments)
+                .Include(s => s.PlatformAccount)
                 .Include(s => s.Documents)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(s => s.Id == id && s.CompanyId == companyId, ct);
@@ -41,6 +43,9 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             if (filter.CustomerId.HasValue)
                 query = query.Where(s => s.CustomerId == filter.CustomerId.Value);
 
+            if (filter.PlatformAccountId.HasValue)
+                query = query.Where(s => s.PlatformAccountId == filter.PlatformAccountId.Value);
+
             if (filter.DocumentType.HasValue)
                 query = query.Where(s => s.Documents.Any(d => d.Type == filter.DocumentType.Value));
 
@@ -59,7 +64,8 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             if (!string.IsNullOrWhiteSpace(filter.Search))
             {
                 var term = filter.Search.Trim().ToUpperInvariant();
-                query = query.Where(s => s.Documents.Any(d => d.DocumentNumber.Contains(term)));
+                query = query.Where(s => s.Documents.Any(d => d.DocumentNumber.Contains(term))
+                    || (s.PlatformOrderNumber != null && s.PlatformOrderNumber.Contains(term)));
             }
 
             var totalItems = await query.CountAsync(ct);
@@ -67,6 +73,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             var items = await query
                 .Include(s => s.Items).ThenInclude(i => i.Product)
                 .Include(s => s.Payments)
+                .Include(s => s.PlatformAccount)
                 .Include(s => s.Documents)
                 .AsSplitQuery()
                 .OrderByDescending(s => s.SoldAt)
@@ -95,6 +102,13 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
         public Task<bool> SaleExistsAsync(long companyId, long saleId, CancellationToken ct = default) =>
             _db.Set<Sale>().AnyAsync(s => s.Id == saleId && s.CompanyId == companyId, ct);
+
+        public Task<bool> PlatformOrderExistsAsync(
+            long companyId, long platformAccountId, string orderNumber, CancellationToken ct = default) =>
+            _db.Set<Sale>().AnyAsync(s => s.CompanyId == companyId
+                && s.PlatformAccountId == platformAccountId
+                && s.PlatformOrderNumber == orderNumber
+                && s.Status != SaleStatus.Cancelled, ct);
 
         public void Add(Sale sale) => _db.Set<Sale>().Add(sale);
 

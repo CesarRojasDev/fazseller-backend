@@ -11,6 +11,15 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
             builder.Property(pp => pp.Status)
                 .HasMaxLength(20)
                 .IsRequired();
+
+            builder.Property(pp => pp.PriceMode)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            builder.Property(pp => pp.ListingUrl).HasMaxLength(500);
+
+            // Una sola publicación del producto por cuenta
+            builder.HasIndex(pp => new { pp.ProductId, pp.PlatformAccountId }).IsUnique();
         }
     }
 }

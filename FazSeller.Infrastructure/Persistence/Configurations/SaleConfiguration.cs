@@ -13,6 +13,18 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
             builder.HasIndex(s => new { s.CompanyId, s.SoldAt });
             builder.HasIndex(s => new { s.CompanyId, s.CustomerId });
 
+            builder.Property(s => s.PlatformOrderNumber).HasMaxLength(60);
+
+            // Evita registrar dos veces la misma orden. Una venta anulada libera su número.
+            builder.HasIndex(s => new { s.PlatformAccountId, s.PlatformOrderNumber })
+                .IsUnique()
+                .HasFilter("platform_order_number IS NOT NULL AND status <> 'Cancelled'");
+
+            builder.HasOne(s => s.PlatformAccount)
+                .WithMany()
+                .HasForeignKey(s => s.PlatformAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Venta de origen (cambios de producto)
             builder.HasOne<Sale>()
                 .WithMany()

@@ -2,6 +2,7 @@
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
+using FazSeller.Application.UseCases.PlatformPricing;
 using FazSeller.Domain.Entities;
 
 namespace FazSeller.Application.UseCases.Warehouses
@@ -10,11 +11,14 @@ namespace FazSeller.Application.UseCases.Warehouses
     {
         private readonly IWarehouseRepository _warehouseRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IListingPricingService _listingPricing;
 
-        public WarehouseUseCases(IWarehouseRepository warehouseRepository, IUnitOfWork unitOfWork)
+        public WarehouseUseCases(IWarehouseRepository warehouseRepository, IUnitOfWork unitOfWork,
+            IListingPricingService listingPricing)
         {
             _warehouseRepository = warehouseRepository;
             _unitOfWork = unitOfWork;
+            _listingPricing = listingPricing;
         }
 
         public async Task<List<WarehouseResponse>> GetAllAsync(
@@ -41,7 +45,7 @@ namespace FazSeller.Application.UseCases.Warehouses
                 current?.RemoveDefault();
 
             _warehouseRepository.Add(warehouse);
-            await _unitOfWork.SaveChangesAsync(ct);
+            await SaveAsync(companyId, defaultChanged: isDefault, ct);
 
             return MapToResponse(warehouse);
         }
@@ -71,7 +75,7 @@ namespace FazSeller.Application.UseCases.Warehouses
                 current.RemoveDefault();
 
             warehouse.SetAsDefault();
-            await _unitOfWork.SaveChangesAsync(ct);
+            await SaveAsync(companyId, defaultChanged: current?.Id != warehouse.Id, ct);
 
             return MapToResponse(warehouse);
         }
@@ -98,6 +102,17 @@ namespace FazSeller.Application.UseCases.Warehouses
 
             return MapToResponse(warehouse);
         }
+
+        // Las cuentas de plataforma sin almacén propio publican el stock del principal
+        private Task SaveAsync(long companyId, bool defaultChanged, CancellationToken ct) =>
+            _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+                if (!defaultChanged) return;
+
+                await _listingPricing.RefreshByDefaultWarehouseAsync(companyId, ct);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }, ct);
 
         private async Task<Warehouse> FindAsync(long id, long companyId, CancellationToken ct) =>
             await _warehouseRepository.GetByIdAsync(id, companyId, ct)

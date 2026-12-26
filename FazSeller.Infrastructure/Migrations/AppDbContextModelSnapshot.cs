@@ -430,6 +430,10 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
+
                     b.Property<DateTime?>("FinishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
@@ -477,6 +481,10 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_executions");
@@ -818,6 +826,11 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("credentials");
 
+                    b.Property<decimal>("FixedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("fixed_cost");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -831,9 +844,29 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("platform_id");
 
+                    b.Property<string>("PriceRounding")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("price_rounding");
+
+                    b.Property<string>("SellerLegalName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("seller_legal_name");
+
+                    b.Property<string>("SellerRuc")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("seller_ruc");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<long?>("WarehouseId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("warehouse_id");
 
                     b.HasKey("Id")
                         .HasName("pk_platform_accounts");
@@ -844,7 +877,78 @@ namespace FazSeller.Infrastructure.Migrations
                     b.HasIndex("PlatformId")
                         .HasDatabaseName("ix_platform_accounts_platform_id");
 
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_platform_accounts_warehouse_id");
+
                     b.ToTable("platform_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.PlatformPricingRule", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("CategoryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("category_id");
+
+                    b.Property<decimal?>("CommissionPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("commission_percent");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<decimal?>("MarginPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("margin_percent");
+
+                    b.Property<long>("PlatformAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("platform_account_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_pricing_rules");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_platform_pricing_rules_category_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_platform_pricing_rules_company_id");
+
+                    b.HasIndex("PlatformAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_platform_pricing_rules_platform_account_id_default")
+                        .HasFilter("category_id IS NULL");
+
+                    b.HasIndex("PlatformAccountId", "CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_platform_pricing_rules_platform_account_id_category_id");
+
+                    b.ToTable("platform_pricing_rules", (string)null);
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Product", b =>
@@ -950,6 +1054,11 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_updated_at");
 
+                    b.Property<string>("ListingUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("listing_url");
+
                     b.Property<long>("PlatformAccountId")
                         .HasColumnType("bigint")
                         .HasColumnName("platform_account_id");
@@ -957,6 +1066,12 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<string>("PlatformSku")
                         .HasColumnType("text")
                         .HasColumnName("platform_sku");
+
+                    b.Property<string>("PriceMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("price_mode");
 
                     b.Property<long>("ProductId")
                         .HasColumnType("bigint")
@@ -977,6 +1092,10 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<int?>("StockLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("stock_limit");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -987,8 +1106,9 @@ namespace FazSeller.Infrastructure.Migrations
                     b.HasIndex("PlatformAccountId")
                         .HasDatabaseName("ix_product_platforms_platform_account_id");
 
-                    b.HasIndex("ProductId")
-                        .HasDatabaseName("ix_product_platforms_product_id");
+                    b.HasIndex("ProductId", "PlatformAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_platforms_product_id_platform_account_id");
 
                     b.ToTable("product_platforms", (string)null);
                 });
@@ -1346,6 +1466,25 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("parent_sale_id");
 
+                    b.Property<long?>("PlatformAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("platform_account_id");
+
+                    b.Property<decimal?>("PlatformCommission")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("platform_commission");
+
+                    b.Property<decimal?>("PlatformFixedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("platform_fixed_cost");
+
+                    b.Property<string>("PlatformOrderNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("platform_order_number");
+
                     b.Property<DateTime>("SoldAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sold_at");
@@ -1390,6 +1529,11 @@ namespace FazSeller.Infrastructure.Migrations
 
                     b.HasIndex("CompanyId", "SoldAt")
                         .HasDatabaseName("ix_sales_company_id_sold_at");
+
+                    b.HasIndex("PlatformAccountId", "PlatformOrderNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sales_platform_account_id_platform_order_number")
+                        .HasFilter("platform_order_number IS NOT NULL AND status <> 'Cancelled'");
 
                     b.ToTable("sales", (string)null);
                 });
@@ -1506,6 +1650,11 @@ namespace FazSeller.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<decimal?>("CommissionPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("commission_percent");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1526,6 +1675,11 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<long>("SaleId")
                         .HasColumnType("bigint")
                         .HasColumnName("sale_id");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("unit_cost");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
@@ -2132,9 +2286,46 @@ namespace FazSeller.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_platform_accounts_platforms_platform_id");
 
+                    b.HasOne("FazSeller.Domain.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_platform_accounts_warehouses_warehouse_id");
+
                     b.Navigation("Company");
 
                     b.Navigation("Platform");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.PlatformPricingRule", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_platform_pricing_rules_categories_category_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_pricing_rules_companies_company_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.PlatformAccount", "PlatformAccount")
+                        .WithMany()
+                        .HasForeignKey("PlatformAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_pricing_rules_platform_accounts_platform_account_id");
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("PlatformAccount");
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Product", b =>
@@ -2246,6 +2437,14 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasForeignKey("ParentSaleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_sales_sales_parent_sale_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.PlatformAccount", "PlatformAccount")
+                        .WithMany()
+                        .HasForeignKey("PlatformAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_platform_accounts_platform_account_id");
+
+                    b.Navigation("PlatformAccount");
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.SaleDocument", b =>

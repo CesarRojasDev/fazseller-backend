@@ -20,13 +20,6 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
                 .Include(c => c.Company)
                 .FirstOrDefaultAsync(pa => pa.Id == id && pa.CompanyId == companyId, ct);
 
-        public async Task<IReadOnlyList<PlatformAccount>> GetAllAsync(CancellationToken ct = default) =>
-            await _db.PlatformAccounts
-                .AsNoTracking()
-                .Include(pa => pa.Platform)
-                .Include(c => c.Company)
-                .ToListAsync(ct);
-
         public async Task<IReadOnlyList<PlatformAccount>> GetByCompanyIdAsync(long companyId, CancellationToken ct = default) =>
             await _db.PlatformAccounts
                 .AsNoTracking()
