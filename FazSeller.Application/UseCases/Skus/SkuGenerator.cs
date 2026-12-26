@@ -25,15 +25,15 @@ namespace FazSeller.Application.UseCases.Skus
                 ?? await _skuRuleRepository.GetDefaultAsync(companyId, ct)
                 ?? throw new NotFoundException("La empresa no tiene una regla de SKU por defecto.");
 
-        public async Task<string> PeekAsync(SkuRule rule, string? productName = null, CancellationToken ct = default) =>
-            (await FindFreeAsync(rule, rule.NextNumber, [productName], null, ct)).Skus[0];
+        public async Task<string> PeekAsync(SkuRule rule, string? brandCode = null, CancellationToken ct = default) =>
+            (await FindFreeAsync(rule, rule.NextNumber, [brandCode], null, ct)).Skus[0];
 
         public async Task<IReadOnlyList<string>> TakeAsync(
-            SkuRule rule, IReadOnlyList<string?> productNames,
+            SkuRule rule, IReadOnlyList<string?> brandCodes,
             IEnumerable<string>? reservedSkus = null, CancellationToken ct = default)
         {
             var number = await _skuRuleRepository.LockNextNumberAsync(rule.Id, rule.CompanyId, ct);
-            var (skus, nextNumber) = await FindFreeAsync(rule, number, productNames, reservedSkus, ct);
+            var (skus, nextNumber) = await FindFreeAsync(rule, number, brandCodes, reservedSkus, ct);
             await _skuRuleRepository.SetNextNumberAsync(rule.Id, rule.CompanyId, nextNumber, ct);
 
             return skus;
@@ -41,7 +41,7 @@ namespace FazSeller.Application.UseCases.Skus
 
         // Avanza desde el número indicado y salta los SKU que la empresa ya usa
         private async Task<(List<string> Skus, int NextNumber)> FindFreeAsync(
-            SkuRule rule, int number, IReadOnlyList<string?> productNames,
+            SkuRule rule, int number, IReadOnlyList<string?> brandCodes,
             IEnumerable<string>? reservedSkus, CancellationToken ct)
         {
             var used = new HashSet<string>(
@@ -50,9 +50,9 @@ namespace FazSeller.Application.UseCases.Skus
             used.UnionWith(reservedSkus ?? []);
 
             var year = await GetCompanyYearAsync(rule.CompanyId, ct);
-            var skus = new List<string>(productNames.Count);
+            var skus = new List<string>(brandCodes.Count);
 
-            foreach (var name in productNames)
+            foreach (var brandCode in brandCodes)
             {
                 string sku;
                 do
@@ -60,7 +60,7 @@ namespace FazSeller.Application.UseCases.Skus
                     if (number >= SkuRule.MaxNextNumber)
                         throw new ConflictException("La numeración de SKU llegó a su límite. Configura otro prefijo o próximo número.");
 
-                    sku = rule.BuildSku(number++, name, year);
+                    sku = rule.BuildSku(number++, brandCode, year);
                 }
                 while (!used.Add(sku));
 

@@ -44,6 +44,20 @@ namespace FazSeller.Api.Controllers
             long id, [FromBody] UpdateCategoryRequest request, CancellationToken ct) =>
             Ok(await _categoryUseCases.UpdateAsync(id, _currentUser.CompanyId, request, ct));
 
+        // Reemplaza la lista completa de atributos
+        [HttpPut("{id:long}/attributes")]
+        [Authorize(Roles = "Owner,Admin")]
+        public async Task<ActionResult<CategoryResponse>> SaveAttributes(
+            long id, [FromBody] SaveCategoryAttributesRequest request, CancellationToken ct) =>
+            Ok(await _categoryUseCases.SaveAttributesAsync(id, _currentUser.CompanyId, request, ct));
+
+        // Agrega una opción sin salir del formulario de producto
+        [HttpPost("{id:long}/attributes/{key}/options")]
+        [Authorize(Roles = "Owner,Admin")]
+        public async Task<ActionResult<CategoryResponse>> AddAttributeOption(
+            long id, string key, [FromBody] AddAttributeOptionRequest request, CancellationToken ct) =>
+            Ok(await _categoryUseCases.AddAttributeOptionAsync(id, _currentUser.CompanyId, key, request, ct));
+
         [HttpPatch("{id:long}/activate")]
         [Authorize(Roles = "Owner,Admin")]
         public async Task<ActionResult<CategoryResponse>> Activate(long id, CancellationToken ct) =>

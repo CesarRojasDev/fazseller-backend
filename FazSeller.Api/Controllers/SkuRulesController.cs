@@ -20,11 +20,11 @@ namespace FazSeller.Api.Controllers
             _currentUser = currentUser;
         }
 
-        // Siguiente SKU de una categoría, para mostrarlo en el formulario. No lo reserva.
+        // Siguiente SKU de una categoría y marca, para mostrarlo en el formulario. No lo reserva.
         [HttpGet("next")]
         public async Task<ActionResult<NextSkuResponse>> GetNext(
-            [FromQuery] long categoryId, [FromQuery] string? name, CancellationToken ct) =>
-            Ok(await _skuRuleUseCases.GetNextSkuAsync(_currentUser.CompanyId, categoryId, name, ct));
+            [FromQuery] long categoryId, [FromQuery] long? brandId, CancellationToken ct) =>
+            Ok(await _skuRuleUseCases.GetNextSkuAsync(_currentUser.CompanyId, categoryId, brandId, ct));
 
         // Correlativo que la empresa ya usa con un prefijo
         [HttpGet("detect")]

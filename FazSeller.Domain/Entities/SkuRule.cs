@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Text;
 using FazSeller.Domain.Common;
 using FazSeller.Domain.Enums;
 
@@ -13,7 +12,6 @@ namespace FazSeller.Domain.Entities
         public const int MaxNextNumber = 999_999_999;
         private const int MaxPrefixLength = 10;
         private const int MaxDigits = 9;
-        private const int NameCodeLength = 3;
         private static readonly string[] AllowedSeparators = ["", "-", "_", ".", "/"];
 
         public long CompanyId { get; private set; }
@@ -30,7 +28,7 @@ namespace FazSeller.Domain.Entities
 
         // Regla inicial de una empresa nueva, que todavía no tiene Id
         public static SkuRule CreateDefault(Company company) =>
-            new() { Company = company, Prefix = DefaultPrefix };
+            new() { Company = company, Prefix = DefaultPrefix, Format = SkuFormat.PrefixBrandNumber };
 
         public static SkuRule CreateForCategory(long companyId, long categoryId,
             SkuFormat format, string? prefix, string separator, int digits, int nextNumber)
@@ -74,26 +72,17 @@ namespace FazSeller.Domain.Entities
             return value;
         }
 
-        public string BuildSku(int number, string? productName, int year)
+        public string BuildSku(int number, string? brandCode, int year)
         {
             var middle = Format switch
             {
                 SkuFormat.PrefixYearNumber => (year % 100).ToString("D2", CultureInfo.InvariantCulture),
-                SkuFormat.PrefixNameNumber => NameCode(productName),
+                SkuFormat.PrefixBrandNumber => brandCode,
                 _ => string.Empty
             };
 
             var parts = new[] { Prefix, middle, number.ToString($"D{Digits}", CultureInfo.InvariantCulture) };
             return string.Join(Separator, parts.Where(p => !string.IsNullOrEmpty(p)));
         }
-
-        // "Ñandú 20" -> "NAN". Sin nombre, el SKU queda sin esta parte.
-        private static string NameCode(string? productName) =>
-            new((productName ?? string.Empty)
-                .Normalize(NormalizationForm.FormD)
-                .Where(char.IsAsciiLetterOrDigit)
-                .Take(NameCodeLength)
-                .Select(char.ToUpperInvariant)
-                .ToArray());
     }
 }

@@ -3,6 +3,7 @@ using FazSeller.Application.Exceptions;
 using FazSeller.Application.IRepository;
 using FazSeller.Domain.Common;
 using FazSeller.Domain.Entities;
+using FazSeller.Domain.Enums;
 
 namespace FazSeller.Application.UseCases.Supplies
 {
@@ -75,20 +76,21 @@ namespace FazSeller.Application.UseCases.Supplies
             if (string.IsNullOrWhiteSpace(request.Name))
                 throw new ValidationException("El nombre es obligatorio.");
 
+            IdentityDocumentType? type;
             string? number;
             try
             {
-                number = IdentityDocument.Normalize(request.DocumentType, request.DocumentNumber);
+                (type, number) = IdentityDocument.Normalize(request.DocumentType, request.DocumentNumber);
             }
             catch (ArgumentException ex)
             {
                 throw new ValidationException(ex.Message);
             }
 
-            if (number is null) return;
+            if (type is null || number is null) return;
 
             if (await _repository.ExistsDocumentAsync(
-                    companyId, request.DocumentType!.Value, number, excludeId, ct))
+                    companyId, type.Value, number, excludeId, ct))
                 throw new ConflictException("Ya existe un proveedor con ese documento.");
         }
 

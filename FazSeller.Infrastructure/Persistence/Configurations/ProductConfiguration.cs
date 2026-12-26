@@ -9,6 +9,13 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
         {
             builder.HasIndex(p => new { p.CompanyId, p.Sku }).IsUnique();
 
+            builder.Property(p => p.Attributes).IsRequired().HasJsonbConversion("{}");
+
+            builder.HasOne(p => p.Brand)
+                .WithMany()
+                .HasForeignKey(p => p.BrandId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasOne(p => p.Category)
                 .WithMany()
                 .HasForeignKey(p => p.CategoryId)

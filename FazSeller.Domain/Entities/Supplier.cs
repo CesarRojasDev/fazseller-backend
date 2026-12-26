@@ -37,10 +37,10 @@ namespace FazSeller.Domain.Entities
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("El nombre es obligatorio.");
 
-            var number = IdentityDocument.Normalize(documentType, documentNumber);
+            var (type, number) = IdentityDocument.Normalize(documentType, documentNumber);
 
             Name = name.Trim();
-            DocumentType = documentType;
+            DocumentType = type;
             DocumentNumber = number;
             Address = Clean(address);
             Phone = Clean(phone);

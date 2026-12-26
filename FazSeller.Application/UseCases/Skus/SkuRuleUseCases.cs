@@ -12,6 +12,7 @@ namespace FazSeller.Application.UseCases.Skus
         private readonly ISkuRuleRepository _skuRuleRepository;
         private readonly ICategoryRepository _categoryRepository;
         private readonly IProductRepository _productRepository;
+        private readonly IBrandRepository _brandRepository;
         private readonly ISkuGenerator _skuGenerator;
         private readonly IUnitOfWork _unitOfWork;
 
@@ -19,12 +20,14 @@ namespace FazSeller.Application.UseCases.Skus
             ISkuRuleRepository skuRuleRepository,
             ICategoryRepository categoryRepository,
             IProductRepository productRepository,
+            IBrandRepository brandRepository,
             ISkuGenerator skuGenerator,
             IUnitOfWork unitOfWork)
         {
             _skuRuleRepository = skuRuleRepository;
             _categoryRepository = categoryRepository;
             _productRepository = productRepository;
+            _brandRepository = brandRepository;
             _skuGenerator = skuGenerator;
             _unitOfWork = unitOfWork;
         }
@@ -127,12 +130,17 @@ namespace FazSeller.Application.UseCases.Skus
         }
 
         public async Task<NextSkuResponse> GetNextSkuAsync(
-            long companyId, long categoryId, string? productName, CancellationToken ct = default)
+            long companyId, long categoryId, long? brandId, CancellationToken ct = default)
         {
             await EnsureCategoryAsync(categoryId, companyId, ct);
 
+            var brand = brandId is { } id
+                ? await _brandRepository.GetByIdAsync(id, companyId, ct)
+                    ?? throw new NotFoundException($"La marca con ID {id} no fue encontrada.")
+                : null;
+
             var rule = await _skuGenerator.GetRuleAsync(companyId, categoryId, ct);
-            return new NextSkuResponse(await _skuGenerator.PeekAsync(rule, productName, ct));
+            return new NextSkuResponse(await _skuGenerator.PeekAsync(rule, brand?.Code, ct));
         }
 
         private static void Configure(SkuRule rule, SaveSkuRuleRequest request) =>

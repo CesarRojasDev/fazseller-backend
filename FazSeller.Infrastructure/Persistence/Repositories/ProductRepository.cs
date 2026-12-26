@@ -17,6 +17,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
         public Task<Product?> GetByIdAsync(long id, long companyId, CancellationToken ct = default) =>
            _db.Products
                .Include(p => p.Category)
+               .Include(p => p.Brand)
                .Include(p => p.Stocks)
                    .ThenInclude(s => s.Warehouse)
                .FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
@@ -39,6 +40,9 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             if (filter.CategoryId.HasValue)
                 query = query.Where(p => p.CategoryId == filter.CategoryId.Value);
 
+            if (filter.BrandId.HasValue)
+                query = query.Where(p => p.BrandId == filter.BrandId.Value);
+
             if (filter.IsActive.HasValue)
                 query = query.Where(p => p.IsActive == filter.IsActive.Value);
 
@@ -46,6 +50,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
 
             var items = await query
              .Include(p => p.Category)
+             .Include(p => p.Brand)
              .Include(p => p.Stocks)
                  .ThenInclude(s => s.Warehouse)
              .OrderBy(p => p.Name)
@@ -68,6 +73,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
             await _db.Products
                 .AsNoTracking()
                 .Include(p => p.Category)
+                .Include(p => p.Brand)
                 .Include(p => p.Stocks)
                     .ThenInclude(s => s.Warehouse)
                 .Where(p => p.CompanyId == companyId)

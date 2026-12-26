@@ -16,6 +16,10 @@ namespace FazSeller.Infrastructure.Imports.Products
             var hasCategory = worksheet.Cell(1, 4).GetString().Trim()
                 .StartsWith("Categor", StringComparison.OrdinalIgnoreCase);
 
+            // Igual con la marca, en la columna E
+            var hasBrand = worksheet.Cell(1, 5).GetString().Trim()
+                .Equals("Marca", StringComparison.OrdinalIgnoreCase);
+
             foreach (var row in worksheet.RowsUsed().Skip(1)) // Skip header
             {
                 var sku = row.Cell(1).GetString().Trim();
@@ -26,6 +30,7 @@ namespace FazSeller.Infrastructure.Imports.Products
                 var activeCell = row.Cell(3).GetString().Trim();
 
                 var category = hasCategory ? row.Cell(4).GetString().Trim() : null;
+                var brand = hasBrand ? row.Cell(5).GetString().Trim() : null;
 
                 bool isActive = true;
                 if (!string.IsNullOrWhiteSpace(activeCell))
@@ -40,7 +45,8 @@ namespace FazSeller.Infrastructure.Imports.Products
                     Sku: string.IsNullOrWhiteSpace(sku) ? null : sku,
                     Name: string.IsNullOrWhiteSpace(name) ? null : name,
                     IsActive: isActive,
-                    Category: string.IsNullOrWhiteSpace(category) ? null : category
+                    Category: string.IsNullOrWhiteSpace(category) ? null : category,
+                    Brand: string.IsNullOrWhiteSpace(brand) ? null : brand
                 );
             }
         }

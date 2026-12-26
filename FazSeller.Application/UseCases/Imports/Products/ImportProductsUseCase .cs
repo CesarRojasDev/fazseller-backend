@@ -17,6 +17,7 @@ namespace FazSeller.Application.UseCases.Imports.Products
         private readonly IListingPricingService _listingPricing;
         private readonly IExcelProductImportReader _reader;
         private readonly ICategoryRepository _categoryRepository;
+        private readonly IBrandRepository _brandRepository;
         private readonly ISkuGenerator _skuGenerator;
 
         public ImportProductsUseCase(
@@ -25,6 +26,7 @@ namespace FazSeller.Application.UseCases.Imports.Products
             IUnitOfWork unitOfWork,
             IExcelProductImportReader reader,
             ICategoryRepository categoryRepository,
+            IBrandRepository brandRepository,
             ISkuGenerator skuGenerator,
             IListingPricingService listingPricing)
         {
@@ -33,6 +35,7 @@ namespace FazSeller.Application.UseCases.Imports.Products
             _unitOfWork = unitOfWork;
             _reader = reader;
             _categoryRepository = categoryRepository;
+            _brandRepository = brandRepository;
             _skuGenerator = skuGenerator;
             _listingPricing = listingPricing;
         }
@@ -65,9 +68,12 @@ namespace FazSeller.Application.UseCases.Imports.Products
             var categoriesByName = categories.ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
             var defaultCategory = categories.First(c => c.IsDefault);
 
+            var brandsByName = (await _brandRepository.GetAllAsync(request.CompanyId, includeInactive: false, ct))
+                .ToDictionary(b => b.Name, StringComparer.OrdinalIgnoreCase);
+
             // Filas sin SKU: se generan al final, cuando ya se conocen todos los SKU del archivo
             var movedProductIds = new List<long>();   // cambiaron de categoría
-            var rowsWithoutSku = new List<(ProductImportRowDto Row, Category Category)>();
+            var rowsWithoutSku = new List<(ProductImportRowDto Row, Category Category, Brand? Brand)>();
 
             foreach (var row in rows)
             {
@@ -78,6 +84,15 @@ namespace FazSeller.Application.UseCases.Imports.Products
                     {
                         errors.Add(new ProductImportErrorDto(
                             row.RowNumber, $"No existe una categoría activa con el nombre '{row.Category}'."));
+                        skipped++;
+                        continue;
+                    }
+
+                    Brand? brand = null;
+                    if (row.Brand is not null && !brandsByName.TryGetValue(row.Brand, out brand))
+                    {
+                        errors.Add(new ProductImportErrorDto(
+                            row.RowNumber, $"No existe una marca activa con el nombre '{row.Brand}'."));
                         skipped++;
                         continue;
                     }
@@ -102,6 +117,9 @@ namespace FazSeller.Application.UseCases.Imports.Products
                             movedProductIds.Add(existing.Id);
                         }
 
+                        if (brand is not null)
+                            existing.ChangeBrand(brand.Id);
+
                         _productRepository.Update(existing);
                         updated++;
                     }
@@ -120,11 +138,11 @@ namespace FazSeller.Application.UseCases.Imports.Products
 
                         if (row.Sku is null)
                         {
-                            rowsWithoutSku.Add((row, category ?? defaultCategory));
+                            rowsWithoutSku.Add((row, category ?? defaultCategory, brand));
                             continue;
                         }
 
-                        AddProduct(request.CompanyId, category ?? defaultCategory, row.Sku, row);
+                        AddProduct(request.CompanyId, category ?? defaultCategory, brand, row.Sku, row);
                         created++;
                     }
                 }
@@ -155,15 +173,15 @@ namespace FazSeller.Application.UseCases.Imports.Products
         }
 
         private async Task<int> AddWithGeneratedSkuAsync(
-            long companyId, List<(ProductImportRowDto Row, Category Category)> rows,
+            long companyId, List<(ProductImportRowDto Row, Category Category, Brand? Brand)> rows,
             HashSet<string> skusInFile, CancellationToken ct)
         {
-            var pending = new List<(SkuRule Rule, ProductImportRowDto Row, Category Category)>();
+            var pending = new List<(SkuRule Rule, ProductImportRowDto Row, Category Category, Brand? Brand)>();
 
             foreach (var group in rows.GroupBy(r => r.Category.Id))
             {
                 var rule = await _skuGenerator.GetRuleAsync(companyId, group.Key, ct);
-                pending.AddRange(group.Select(r => (rule, r.Row, r.Category)));
+                pending.AddRange(group.Select(r => (rule, r.Row, r.Category, r.Brand)));
             }
 
             // Siempre en el mismo orden, para que dos importaciones simultáneas no se bloqueen entre sí
@@ -171,11 +189,11 @@ namespace FazSeller.Application.UseCases.Imports.Products
             {
                 var items = group.OrderBy(p => p.Row.RowNumber).ToList();
                 var skus = await _skuGenerator.TakeAsync(
-                    items[0].Rule, items.Select(p => p.Row.Name).ToList(), skusInFile, ct);
+                    items[0].Rule, items.Select(p => p.Brand?.Code).ToList(), skusInFile, ct);
 
                 for (var i = 0; i < items.Count; i++)
                 {
-                    AddProduct(companyId, items[i].Category, skus[i], items[i].Row);
+                    AddProduct(companyId, items[i].Category, items[i].Brand, skus[i], items[i].Row);
                     skusInFile.Add(skus[i]);
                 }
             }
@@ -183,9 +201,10 @@ namespace FazSeller.Application.UseCases.Imports.Products
             return pending.Count;
         }
 
-        private void AddProduct(long companyId, Category category, string sku, ProductImportRowDto row)
+        private void AddProduct(long companyId, Category category, Brand? brand, string sku, ProductImportRowDto row)
         {
             var product = Product.Create(companyId, category.Id, sku, row.Name);
+            product.ChangeBrand(brand?.Id);
             if (!row.IsActive) product.Deactivate();
 
             _productRepository.Add(product);

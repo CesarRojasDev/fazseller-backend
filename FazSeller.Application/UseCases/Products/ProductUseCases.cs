@@ -1,4 +1,5 @@
-﻿using FazSeller.Application.DTOs;
+﻿using System.Text.Json;
+using FazSeller.Application.DTOs;
 using FazSeller.Application.Exceptions;
 using FazSeller.Application.IRepository;
 using FazSeller.Application.UseCases.PlatformPricing;
@@ -16,6 +17,7 @@ namespace FazSeller.Application.UseCases.Products
         private readonly IListingPricingService _listingPricing;
         private readonly IWarehouseRepository _warehouseRepository;
         private readonly ICategoryRepository _categoryRepository;
+        private readonly IBrandRepository _brandRepository;
         private readonly ISkuGenerator _skuGenerator;
 
         public ProductUseCases(
@@ -24,6 +26,7 @@ namespace FazSeller.Application.UseCases.Products
             IUnitOfWork unitOfWork,
             IWarehouseRepository warehouseRepository,
             ICategoryRepository categoryRepository,
+            IBrandRepository brandRepository,
             ISkuGenerator skuGenerator,
             IListingPricingService listingPricing)
         {
@@ -32,6 +35,7 @@ namespace FazSeller.Application.UseCases.Products
             _unitOfWork = unitOfWork;
             _warehouseRepository = warehouseRepository;
             _categoryRepository = categoryRepository;
+            _brandRepository = brandRepository;
             _skuGenerator = skuGenerator;
             _listingPricing = listingPricing;
         }
@@ -76,6 +80,9 @@ namespace FazSeller.Application.UseCases.Products
                 throw new ValidationException("La categoría es obligatoria.");
 
             var category = await FindActiveCategoryAsync(categoryId, companyId, ct);
+            var brand = request.BrandId is { } brandId
+                ? await FindActiveBrandAsync(brandId, companyId, ct)
+                : null;
 
             // Si el usuario escribe un SKU se respeta; si va vacío se genera al guardar
             var sku = request.Sku?.Trim();
@@ -105,7 +112,7 @@ namespace FazSeller.Application.UseCases.Products
                 if (string.IsNullOrEmpty(sku))
                 {
                     var rule = await _skuGenerator.GetRuleAsync(companyId, category.Id, ct);
-                    sku = (await _skuGenerator.TakeAsync(rule, [request.Name], ct: ct))[0];
+                    sku = (await _skuGenerator.TakeAsync(rule, [brand?.Code], ct: ct))[0];
                 }
 
                 product = Product.Create(
@@ -117,6 +124,9 @@ namespace FazSeller.Application.UseCases.Products
                     request.Price,
                     request.Cost,
                     request.ImageUrl);
+
+                product.ChangeBrand(brand?.Id);
+                product.SetAttributes(category, request.Attributes ?? []);
 
                 if (!request.IsActive)
                     product.Deactivate();
@@ -151,8 +161,20 @@ namespace FazSeller.Application.UseCases.Products
 
             var (previousCost, previousCategoryId) = (product.Cost, product.CategoryId);
 
+            var category = product.Category;
             if (request.CategoryId is { } categoryId && categoryId != product.CategoryId)
-                product.ChangeCategory((await FindActiveCategoryAsync(categoryId, companyId, ct)).Id);
+            {
+                category = await FindActiveCategoryAsync(categoryId, companyId, ct);
+                product.ChangeCategory(category.Id);
+            }
+
+            if (request.BrandId != product.BrandId)
+                product.ChangeBrand(request.BrandId is { } brandId
+                    ? (await FindActiveBrandAsync(brandId, companyId, ct)).Id
+                    : null);
+
+            if (request.Attributes is not null)
+                product.SetAttributes(category, request.Attributes);
 
             // aquí va
             product.Update(sku, request.Name, request.Description,
@@ -230,12 +252,24 @@ namespace FazSeller.Application.UseCases.Products
                 : throw new ConflictException($"La categoría '{category.Name}' está inactiva.");
         }
 
+        private async Task<Brand> FindActiveBrandAsync(long id, long companyId, CancellationToken ct)
+        {
+            var brand = await _brandRepository.GetByIdAsync(id, companyId, ct)
+                ?? throw new NotFoundException($"La marca con ID {id} no fue encontrada.");
+
+            return brand.IsActive
+                ? brand
+                : throw new ConflictException($"La marca '{brand.Name}' está inactiva.");
+        }
+
         internal static ProductResponse MapToResponse(Product product)
         {
             return new ProductResponse(
                 product.Id,
                 product.CategoryId,
                 product.Category.Name,
+                product.BrandId,
+                product.Brand?.Name,
                 product.Sku,
                 product.Name,
                 product.Description,
@@ -244,11 +278,18 @@ namespace FazSeller.Application.UseCases.Products
                 product.Stock,
                 product.ImageUrl,
                 product.IsActive,
+                VisibleAttributes(product),
                 product.Stocks
                     .Where(s => s.Quantity > 0)
                     .Select(s => new ProductStockResponse(
                         s.WarehouseId, s.Warehouse?.Name ?? string.Empty, s.Quantity))
                     .ToList());
         }
+
+        // Solo lo que la categoría define hoy; lo demás sigue guardado, pero no se muestra
+        private static Dictionary<string, JsonElement> VisibleAttributes(Product product) =>
+            product.Category.Attributes
+                .Where(a => product.Attributes.TryGetValue(a.Key, out var value) && a.HasValidType(value))
+                .ToDictionary(a => a.Key, a => product.Attributes[a.Key]);
     }
 }

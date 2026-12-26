@@ -9,6 +9,7 @@
         string? Name = null,
         bool? IsActive = null,
         long? CategoryId = null,
+        long? BrandId = null,
         int Page = 1,
         int PageSize = 50)
     {

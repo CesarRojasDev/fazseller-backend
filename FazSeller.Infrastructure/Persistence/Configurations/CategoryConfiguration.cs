@@ -9,6 +9,7 @@ namespace FazSeller.Infrastructure.Persistence.Configurations
         public void Configure(EntityTypeBuilder<Category> builder)
         {
             builder.Property(c => c.Name).IsRequired().HasMaxLength(100);
+            builder.Property(c => c.Attributes).IsRequired().HasJsonbConversion("[]");
 
             builder.HasIndex(c => new { c.CompanyId, c.Name }).IsUnique();
 

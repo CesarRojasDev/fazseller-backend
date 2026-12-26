@@ -1,4 +1,5 @@
-﻿using FazSeller.Domain.Common;
+﻿using System.Text.Json;
+using FazSeller.Domain.Common;
 using FazSeller.Domain.Enums;
 
 namespace FazSeller.Domain.Entities
@@ -7,6 +8,7 @@ namespace FazSeller.Domain.Entities
     {
         public long CompanyId { get; private set; }
         public long CategoryId { get; private set; }
+        public long? BrandId { get; private set; }
         public string Sku { get; private set; } = string.Empty;
         public string? Name { get; private set; }
         public string? Description { get; private set; }
@@ -17,6 +19,11 @@ namespace FazSeller.Domain.Entities
         public bool IsActive { get; private set; } = true;
         public Company Company { get; private set; } = null!;
         public Category Category { get; private set; } = null!;
+        public Brand? Brand { get; private set; }
+
+        // jsonb: { "color": "Negro", "pantalla": 6.5 }. La categoría define qué claves se muestran.
+        public IReadOnlyDictionary<string, JsonElement> Attributes { get; private set; } =
+            new Dictionary<string, JsonElement>();
         public ICollection<ProductPlatform> ProductPlatforms { get; private set; } = new List<ProductPlatform>();
 
         private readonly List<ProductStock> _stocks = new();
@@ -131,6 +138,37 @@ namespace FazSeller.Domain.Entities
         {
             if (categoryId <= 0) throw new ArgumentException("La categoría es obligatoria.");
             CategoryId = categoryId;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // No cambia el SKU, igual que la categoría
+        public void ChangeBrand(long? brandId)
+        {
+            if (brandId <= 0) throw new ArgumentException("La marca es inválida.");
+            BrandId = brandId;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        // Reemplaza los valores que define la categoría. Los de atributos que ya no existen se conservan.
+        public void SetAttributes(Category category, IReadOnlyDictionary<string, JsonElement> values)
+        {
+            var unknown = values.Keys.FirstOrDefault(key => category.Attributes.All(a => a.Key != key));
+            if (unknown is not null)
+                throw new ArgumentException($"La categoría '{category.Name}' no tiene el atributo '{unknown}'.");
+
+            var result = Attributes
+                .Where(a => category.Attributes.All(d => d.Key != a.Key))
+                .ToDictionary(a => a.Key, a => a.Value);
+
+            foreach (var attribute in category.Attributes)
+            {
+                JsonElement? current = Attributes.TryGetValue(attribute.Key, out var saved) ? saved : null;
+                if (values.TryGetValue(attribute.Key, out var value)
+                    && attribute.Normalize(value, current) is { } normalized)
+                    result[attribute.Key] = normalized;
+            }
+
+            Attributes = result;
             UpdatedAt = DateTime.UtcNow;
         }
 
