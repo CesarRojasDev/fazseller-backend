@@ -18,6 +18,7 @@ namespace FazSeller.Domain.Entities
         public int MaxExecutionsPerDay { get; private set; }
         public int MaxCatalogsPerMonth { get; private set; }
         public int MaxSalesPerMonth { get; private set; }
+        public int? MaxProductsPerCatalog { get; private set; }   // null = solo el tope técnico
 
         // Características
         public bool HasAutomaticSync { get; private set; }
@@ -82,6 +83,7 @@ namespace FazSeller.Domain.Entities
             MaxExecutionsPerDay = s.MaxExecutionsPerDay;
             MaxCatalogsPerMonth = s.MaxCatalogsPerMonth;
             MaxSalesPerMonth = s.MaxSalesPerMonth;
+            MaxProductsPerCatalog = s.MaxProductsPerCatalog;
             HasAutomaticSync = s.HasAutomaticSync;
             HasBulkGeneration = s.HasBulkGeneration;
             HasInvoicing = s.HasInvoicing;
@@ -106,6 +108,9 @@ namespace FazSeller.Domain.Entities
             if (s.MaxProducts < 0 || s.MaxProductsPerUpdate < 0 || s.MaxPlatformAccounts < 0 ||
                 s.MaxExecutionsPerDay < 0 || s.MaxCatalogsPerMonth < 0 || s.MaxSalesPerMonth < 0)
                 throw new ArgumentException("Los límites del plan no pueden ser negativos.");
+
+            if (s.MaxProductsPerCatalog < 1)
+                throw new ArgumentException("El límite de productos por catálogo debe ser mayor a cero.");
 
             if (s.MaxUsers < 1)
                 throw new ArgumentException("El plan debe permitir al menos 1 usuario (el Owner).");

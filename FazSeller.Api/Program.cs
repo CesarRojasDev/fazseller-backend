@@ -3,6 +3,7 @@ using FazSeller.Api.Services;
 using FazSeller.Application.Interfaces;
 using FazSeller.Application.IRepository;
 using FazSeller.Application.UseCases.Auth;
+using FazSeller.Application.UseCases.Catalogs;
 using FazSeller.Application.UseCases.Categories;
 using FazSeller.Application.UseCases.Companies;
 using FazSeller.Application.UseCases.Imports.ProductPlatforms;
@@ -21,6 +22,7 @@ using FazSeller.Application.UseCases.Users;
 using FazSeller.Application.UseCases.Warehouses;
 using FazSeller.Infrastructure.Imports.ProductPlatforms;
 using FazSeller.Infrastructure.Imports.Products;
+using FazSeller.Infrastructure.Integrations.Pdf;
 using FazSeller.Infrastructure.Persistence;
 using FazSeller.Infrastructure.Persistence.Repositories;
 using FazSeller.Infrastructure.Security;
@@ -109,6 +111,7 @@ builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
 builder.Services.AddScoped<IWarehouseRepository, WarehouseRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<ISkuRuleRepository, SkuRuleRepository>();
+builder.Services.AddScoped<ICatalogRepository, CatalogRepository>();
 
 // ============================================================
 // SERVICIOS DE SEGURIDAD (Hash + JWT)
@@ -117,6 +120,15 @@ builder.Services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.Configure<EncryptionSettings>(builder.Configuration.GetSection("Encryption"));
 builder.Services.AddScoped<IEncryptionService, AesEncryptionService>();
+
+// ============================================================
+// SERVICIO PDF (fazseller-pdf)
+// ============================================================
+var pdfServiceSection = builder.Configuration.GetSection("PdfService");
+builder.Services.Configure<PdfServiceSettings>(pdfServiceSection);
+builder.Services.AddHttpClient<ICatalogPdfClient, CatalogPdfClient>(client =>
+    client.Timeout = TimeSpan.FromSeconds(
+        (pdfServiceSection.Get<PdfServiceSettings>() ?? new PdfServiceSettings()).TimeoutSeconds));
 
 // ============================================================
 // CASOS DE USO
@@ -139,6 +151,7 @@ builder.Services.AddScoped<IWarehouseUseCases, WarehouseUseCases>();
 builder.Services.AddScoped<ICategoryUseCases, CategoryUseCases>();
 builder.Services.AddScoped<ISkuRuleUseCases, SkuRuleUseCases>();
 builder.Services.AddScoped<ISkuGenerator, SkuGenerator>();
+builder.Services.AddScoped<ICatalogUseCases, CatalogUseCases>();
 
 // ============================================================
 // MANEJO GLOBAL DE EXCEPCIONES

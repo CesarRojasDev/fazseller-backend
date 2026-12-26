@@ -108,6 +108,7 @@ public class PlanUseCases : IPlanUseCases
         MaxExecutionsPerDay = r.MaxExecutionsPerDay,
         MaxCatalogsPerMonth = r.MaxCatalogsPerMonth,
         MaxSalesPerMonth = r.MaxSalesPerMonth,
+        MaxProductsPerCatalog = r.MaxProductsPerCatalog,
         HasAutomaticSync = r.HasAutomaticSync,
         HasBulkGeneration = r.HasBulkGeneration,
         HasInvoicing = r.HasInvoicing,
@@ -129,6 +130,7 @@ public class PlanUseCases : IPlanUseCases
         MaxExecutionsPerDay = r.MaxExecutionsPerDay,
         MaxCatalogsPerMonth = r.MaxCatalogsPerMonth,
         MaxSalesPerMonth = r.MaxSalesPerMonth,
+        MaxProductsPerCatalog = r.MaxProductsPerCatalog,
         HasAutomaticSync = r.HasAutomaticSync,
         HasBulkGeneration = r.HasBulkGeneration,
         HasInvoicing = r.HasInvoicing,
@@ -143,5 +145,6 @@ public class PlanUseCases : IPlanUseCases
         p.MaxProducts, p.MaxProductsPerUpdate, p.MaxPlatformAccounts, p.MaxUsers,
         p.MaxExecutionsPerDay, p.MaxCatalogsPerMonth, p.MaxSalesPerMonth,
         p.HasAutomaticSync, p.HasBulkGeneration, p.HasInvoicing, p.HasPrioritySupport,
-        p.ExcelImport, p.Templates, p.Customization, p.IsActive);
+        p.ExcelImport, p.Templates, p.Customization, p.IsActive,
+        p.MaxProductsPerCatalog);
 }

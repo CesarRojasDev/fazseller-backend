@@ -19,7 +19,8 @@ namespace FazSeller.Application.DTOs
         bool HasPrioritySupport,
         FeatureTier ExcelImport,
         FeatureTier Templates,
-        FeatureTier Customization
+        FeatureTier Customization,
+        int? MaxProductsPerCatalog = null
     );
 
     public record UpdatePlanRequest(
@@ -39,7 +40,8 @@ namespace FazSeller.Application.DTOs
         bool HasPrioritySupport,
         FeatureTier ExcelImport,
         FeatureTier Templates,
-        FeatureTier Customization
+        FeatureTier Customization,
+        int? MaxProductsPerCatalog = null
     );
 
     public record PlanResponse(
@@ -62,6 +64,7 @@ namespace FazSeller.Application.DTOs
         FeatureTier ExcelImport,
         FeatureTier Templates,
         FeatureTier Customization,
-        bool IsActive
+        bool IsActive,
+        int? MaxProductsPerCatalog = null
     );
 }

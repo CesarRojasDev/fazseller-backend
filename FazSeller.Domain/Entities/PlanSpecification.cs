@@ -17,6 +17,7 @@ namespace FazSeller.Domain.Entities
         public int MaxExecutionsPerDay { get; init; }
         public int MaxCatalogsPerMonth { get; init; }
         public int MaxSalesPerMonth { get; init; }
+        public int? MaxProductsPerCatalog { get; init; }   // null = solo el tope técnico
 
         // Características
         public bool HasAutomaticSync { get; init; }

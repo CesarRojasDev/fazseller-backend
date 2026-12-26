@@ -22,6 +22,239 @@ namespace FazSeller.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FazSeller.Domain.Entities.Catalog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AccentColor")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("accent_color");
+
+                    b.Property<string>("BackgroundImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("background_image_url");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("OnlyInStock")
+                        .HasColumnType("boolean")
+                        .HasColumnName("only_in_stock");
+
+                    b.Property<string>("PrimaryColor")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("primary_color");
+
+                    b.Property<string>("SecondaryColor")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("secondary_color");
+
+                    b.Property<string>("Selection")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("selection");
+
+                    b.Property<bool>("ShowDescription")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_description");
+
+                    b.Property<bool>("ShowPrices")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_prices");
+
+                    b.Property<bool>("ShowSku")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_sku");
+
+                    b.Property<string>("Subtitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subtitle");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("template_code");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("website");
+
+                    b.HasKey("Id")
+                        .HasName("pk_catalogs");
+
+                    b.HasIndex("CompanyId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_catalogs_company_id_name");
+
+                    b.ToTable("catalogs", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.CatalogCategory", b =>
+                {
+                    b.Property<long>("CatalogId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("catalog_id");
+
+                    b.Property<long>("CategoryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("category_id");
+
+                    b.HasKey("CatalogId", "CategoryId")
+                        .HasName("pk_catalog_categories");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_catalog_categories_category_id");
+
+                    b.ToTable("catalog_categories", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.CatalogGeneration", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("CatalogId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("catalog_id");
+
+                    b.Property<string>("CatalogName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("catalog_name");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("ProductCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("product_count");
+
+                    b.Property<long>("RequestedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("template_code");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_catalog_generations");
+
+                    b.HasIndex("CatalogId")
+                        .HasDatabaseName("ix_catalog_generations_catalog_id");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_catalog_generations_company_id_created_at");
+
+                    b.ToTable("catalog_generations", (string)null);
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.CatalogProduct", b =>
+                {
+                    b.Property<long>("CatalogId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("catalog_id");
+
+                    b.Property<long>("ProductId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("CatalogId", "ProductId")
+                        .HasName("pk_catalog_products");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_catalog_products_product_id");
+
+                    b.ToTable("catalog_products", (string)null);
+                });
+
             modelBuilder.Entity("FazSeller.Domain.Entities.Category", b =>
                 {
                     b.Property<long>("Id")
@@ -471,6 +704,10 @@ namespace FazSeller.Infrastructure.Migrations
                     b.Property<int>("MaxProducts")
                         .HasColumnType("integer")
                         .HasColumnName("max_products");
+
+                    b.Property<int?>("MaxProductsPerCatalog")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_products_per_catalog");
 
                     b.Property<int>("MaxProductsPerUpdate")
                         .HasColumnType("integer")
@@ -1736,6 +1973,76 @@ namespace FazSeller.Infrastructure.Migrations
                     b.ToTable("warehouses", (string)null);
                 });
 
+            modelBuilder.Entity("FazSeller.Domain.Entities.Catalog", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_catalogs_companies_company_id");
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.CatalogCategory", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Catalog", null)
+                        .WithMany("Categories")
+                        .HasForeignKey("CatalogId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_catalog_categories_catalogs_catalog_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_catalog_categories_categories_category_id");
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.CatalogGeneration", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Catalog", "Catalog")
+                        .WithMany()
+                        .HasForeignKey("CatalogId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_catalog_generations_catalogs_catalog_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_catalog_generations_companies_company_id");
+
+                    b.Navigation("Catalog");
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.CatalogProduct", b =>
+                {
+                    b.HasOne("FazSeller.Domain.Entities.Catalog", null)
+                        .WithMany("Products")
+                        .HasForeignKey("CatalogId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_catalog_products_catalogs_catalog_id");
+
+                    b.HasOne("FazSeller.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_catalog_products_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("FazSeller.Domain.Entities.Category", b =>
                 {
                     b.HasOne("FazSeller.Domain.Entities.Company", "Company")
@@ -2049,6 +2356,13 @@ namespace FazSeller.Infrastructure.Migrations
                         .HasConstraintName("fk_users_companies_company_id");
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("FazSeller.Domain.Entities.Catalog", b =>
+                {
+                    b.Navigation("Categories");
+
+                    b.Navigation("Products");
                 });
 
             modelBuilder.Entity("FazSeller.Domain.Entities.Company", b =>

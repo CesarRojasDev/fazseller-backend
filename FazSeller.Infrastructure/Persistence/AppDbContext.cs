@@ -38,6 +38,10 @@ namespace FazSeller.Infrastructure.Persistence
         public DbSet<PurchasePayment> PurchasePayments => Set<PurchasePayment>();
         public DbSet<Warehouse> Warehouses => Set<Warehouse>();
         public DbSet<ProductStock> ProductStocks => Set<ProductStock>();
+        public DbSet<Catalog> Catalogs => Set<Catalog>();
+        public DbSet<CatalogCategory> CatalogCategories => Set<CatalogCategory>();
+        public DbSet<CatalogProduct> CatalogProducts => Set<CatalogProduct>();
+        public DbSet<CatalogGeneration> CatalogGenerations => Set<CatalogGeneration>();
 
 
         // Guarda quién creó y quién modificó

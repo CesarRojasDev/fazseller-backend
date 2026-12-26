@@ -38,6 +38,7 @@ namespace FazSeller.Infrastructure.Persistence.Repositories
                     "ix_categories_company_id_name" => "Ya existe una categoría con ese nombre.",
                     "ix_sku_rules_company_id_prefix" => "Ese prefijo ya se usa en otra categoría o en la regla de la empresa.",
                     "ix_sku_rules_category_id" => "La categoría ya tiene una regla de SKU. Vuelve a cargarla.",
+                    "ix_catalogs_company_id_name" => "Ya existe un catálogo con ese nombre.",
                     _ => null
                 }
                 : null;

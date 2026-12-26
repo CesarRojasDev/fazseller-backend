@@ -53,6 +53,7 @@ namespace FazSeller.Api.Middlewares
                 InvalidCredentialsException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
                 UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
                 ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
+                ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable"),
                 ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
                 _ => (StatusCodes.Status500InternalServerError, "Internal server error")
             };
